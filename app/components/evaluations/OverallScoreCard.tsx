@@ -1,75 +1,143 @@
 "use client";
 
-import type { OverallScore } from "@/app/lib/types/evaluation";
-import { getVerdictColor } from "@/app/lib/utils/evaluation";
+import { useState } from "react";
+import type { EvalLatency, OverallScore } from "@/app/lib/types/evaluation";
+import { getVerdictBand, VerdictBand } from "@/app/lib/utils/evaluation";
+import {
+  CheckCircleIcon,
+  ChevronDownIcon,
+  ErrorCircleIcon,
+  WarningTriangleIcon,
+} from "@/app/components/icons";
+import { ClockIcon } from "@/app/components/icons/evaluations";
+import MarkdownContent from "@/app/components/chat/MarkdownContent";
+import OverallScoreRing from "./OverallScoreRing";
 
 interface OverallScoreCardProps {
   overall: OverallScore;
+  summary?: string | null;
+  latency?: EvalLatency | null;
 }
 
-function VerdictBadge({ verdict }: { verdict: string }) {
-  const color = getVerdictColor(verdict);
+const SUMMARY_COLLAPSE_CHARS = 320;
+
+const TONES: Record<
+  VerdictBand,
+  {
+    box: string;
+    border: string;
+    accent: string;
+    chip: string;
+    fade: string;
+    Icon: typeof CheckCircleIcon;
+  }
+> = {
+  good: {
+    box: "bg-status-success-bg",
+    border: "border-status-success-border",
+    accent: "text-status-success",
+    chip: "bg-status-success/15 text-status-success-text",
+    fade: "from-status-success-bg",
+    Icon: CheckCircleIcon,
+  },
+  needs_refinement: {
+    box: "bg-status-warning-bg",
+    border: "border-status-warning-border",
+    accent: "text-status-warning",
+    chip: "bg-status-warning/20 text-status-warning-text",
+    fade: "from-status-warning-bg",
+    Icon: WarningTriangleIcon,
+  },
+  needs_improvement: {
+    box: "bg-status-error-bg",
+    border: "border-status-error-border",
+    accent: "text-status-error",
+    chip: "bg-status-error/15 text-status-error-text",
+    fade: "from-status-error-bg",
+    Icon: ErrorCircleIcon,
+  },
+};
+
+function formatLatency(ms: number): string {
+  return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`;
+}
+
+/**
+ * Run-level rollup: score gauge, verdict, average response time and the AI
+ * summary. Per-metric scores are not repeated here; Metrics Overview has them.
+ */
+export default function OverallScoreCard({
+  overall,
+  summary,
+  latency,
+}: OverallScoreCardProps) {
+  const [expanded, setExpanded] = useState(false);
+  const band =
+    getVerdictBand(overall.overall_score, "NUMERIC") ?? "needs_refinement";
+  const tone = TONES[band];
+  const responseMs = latency?.response?.avg_latency_ms;
+  const isLong = (summary?.length ?? 0) > SUMMARY_COLLAPSE_CHARS;
+  const isClamped = isLong && !expanded;
+
   return (
-    <span
-      className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wide border ${color.bg} ${color.border} ${color.text}`}
+    <div
+      className={`rounded-xl p-5 flex flex-col sm:flex-row items-start gap-5 border shadow-md ${tone.box} ${tone.border}`}
     >
-      {verdict}
-    </span>
-  );
-}
+      <OverallScoreRing
+        score={overall.overall_score}
+        colorClass={tone.accent}
+      />
 
-export default function OverallScoreCard({ overall }: OverallScoreCardProps) {
-  return (
-    <div className="rounded-lg bg-bg-primary shadow-sm p-5">
-      <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
-        <div>
-          <h3 className="text-sm font-semibold text-text-secondary">
-            Overall Score
-          </h3>
-          <div className="text-3xl font-bold text-text-primary mt-1 tabular-nums">
-            {overall.overall_score.toFixed(3)}
-          </div>
+      <div className="min-w-0 flex-1 space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold ${tone.chip}`}
+          >
+            <tone.Icon className="w-4 h-4 shrink-0" />
+            {overall.verdict}
+          </span>
+          {typeof responseMs === "number" && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs bg-bg-primary text-text-primary shadow-sm">
+              <ClockIcon className="shrink-0 text-text-secondary" />
+              Avg response time
+              <span className="font-semibold tabular-nums">
+                {formatLatency(responseMs)}
+              </span>
+            </span>
+          )}
         </div>
-        <VerdictBadge verdict={overall.verdict} />
-      </div>
 
-      {overall.breakdown.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {overall.breakdown.map((item) => (
+        {summary && (
+          <>
             <div
-              key={item.name}
-              className="rounded-lg px-4 py-3 bg-bg-secondary"
+              className={`relative ${isClamped ? "max-h-24 overflow-hidden" : ""}`}
             >
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <span className="text-xs font-medium text-text-primary truncate">
-                  {item.name}
-                </span>
-                <VerdictBadge verdict={item.verdict} />
-              </div>
-              <div className="flex items-baseline gap-2">
-                <span className="text-lg font-bold text-text-primary tabular-nums">
-                  {item.score.toFixed(3)}
-                </span>
-                <span className="text-xs text-text-secondary">
-                  weight {item.weight.toFixed(2)}
-                </span>
-              </div>
-              {typeof item.delta === "number" && (
+              <MarkdownContent
+                text={summary}
+                className="text-sm leading-relaxed text-text-primary"
+              />
+              {isClamped && (
                 <div
-                  className={`text-xs mt-1 tabular-nums ${
-                    item.delta >= 0
-                      ? "text-status-success-text"
-                      : "text-status-error-text"
-                  }`}
-                >
-                  {item.delta >= 0 ? "▲" : "▼"}{" "}
-                  {Math.abs(item.delta).toFixed(3)}
-                </div>
+                  className={`pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-linear-to-t to-transparent ${tone.fade}`}
+                />
               )}
             </div>
-          ))}
-        </div>
-      )}
+            {isLong && (
+              <button
+                type="button"
+                onClick={() => setExpanded((prev) => !prev)}
+                aria-expanded={expanded}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-bg-primary text-text-primary shadow-sm cursor-pointer"
+              >
+                {expanded ? "Show less" : "Read full summary"}
+                <ChevronDownIcon
+                  className={`transition-transform ${expanded ? "rotate-180" : ""}`}
+                />
+              </button>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

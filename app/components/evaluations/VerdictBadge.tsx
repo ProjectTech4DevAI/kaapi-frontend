@@ -11,6 +11,8 @@ interface VerdictBadgeProps {
   dataType?: "NUMERIC" | "CATEGORICAL";
   name?: string;
   size?: "sm" | "md";
+  /** When set, the numeric score is shown before the verdict, e.g. "Overall 3.38 · Good". */
+  valueLabel?: string;
 }
 
 const VERDICT_CLASSES: Record<VerdictBand, string> = {
@@ -24,6 +26,7 @@ export default function VerdictBadge({
   dataType,
   name,
   size = "sm",
+  valueLabel,
 }: VerdictBadgeProps) {
   const band = getVerdictBand(value, dataType, name);
   if (!band) return null;
@@ -35,6 +38,17 @@ export default function VerdictBadge({
     <span
       className={`inline-flex items-center shrink-0 rounded-full font-semibold uppercase tracking-wide ${padding} ${VERDICT_CLASSES[band]}`}
     >
+      {valueLabel && (
+        <>
+          <span className="font-medium normal-case tracking-normal mr-1">
+            {valueLabel}
+          </span>
+          <span className="tabular-nums">{Number(value).toFixed(2)}</span>
+          <span className="mx-1.5 opacity-40" aria-hidden="true">
+            |
+          </span>
+        </>
+      )}
       {VERDICT_LABELS[band]}
     </span>
   );

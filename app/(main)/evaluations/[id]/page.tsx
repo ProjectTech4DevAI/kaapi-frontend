@@ -404,7 +404,13 @@ export default function EvaluationReport() {
             <div className="mx-auto space-y-6">
               {hasScore && isNewFormat ? (
                 <>
-                  {overallScore && <OverallScoreCard overall={overallScore} />}
+                  {overallScore && (
+                    <OverallScoreCard
+                      overall={overallScore}
+                      summary={isFormatSwitching ? null : aiSummary}
+                      latency={job.latency}
+                    />
+                  )}
                   <MetricsOverview
                     job={job}
                     summaryScores={summaryScores}
@@ -431,7 +437,7 @@ export default function EvaluationReport() {
 
               {hasScore && (
                 <div>
-                  {aiSummary && !isFormatSwitching && (
+                  {aiSummary && !overallScore && !isFormatSwitching && (
                     <div className="mb-3">
                       <AiSummaryNote summary={aiSummary} />
                     </div>

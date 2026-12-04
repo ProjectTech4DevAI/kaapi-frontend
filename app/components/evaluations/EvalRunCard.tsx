@@ -3,11 +3,15 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { EvalJob, AssistantConfig } from "@/app/lib/types/evaluation";
-import { getScoreObject } from "@/app/lib/utils/evaluation";
+import { getOverallScore, getScoreObject } from "@/app/lib/utils/evaluation";
 import { getStatusColor } from "@/app/components/utils";
 import { timeAgo, formatCostUSD } from "@/app/lib/utils";
 import { Button, ConfigModal, InfoTooltip } from "@/app/components/ui";
-import { RunModeBadge, ScoreDisplay } from "@/app/components/evaluations";
+import {
+  RunModeBadge,
+  ScoreDisplay,
+  VerdictBadge,
+} from "@/app/components/evaluations";
 import { CostIcon, DatabaseIcon } from "@/app/components/icons/evaluations";
 
 export interface EvalRunCardProps {
@@ -24,6 +28,7 @@ export default function EvalRunCard({
 
   const isCompleted = job.status?.toLowerCase() === "completed";
   const scoreObj = getScoreObject(job);
+  const overall = isCompleted ? getOverallScore(scoreObj) : null;
   const statusColor = getStatusColor(job.status || "");
   const isJudgeRun = job.is_judge_run;
 
@@ -51,11 +56,21 @@ export default function EvalRunCard({
               </div>
             )}
           </div>
-          <span
-            className={`px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wide shrink-0 ${statusColor.bg} ${statusColor.text}`}
-          >
-            {job.status}
-          </span>
+          <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
+            {overall && (
+              <VerdictBadge
+                value={overall.overall_score}
+                dataType="NUMERIC"
+                size="md"
+                valueLabel="Overall"
+              />
+            )}
+            <span
+              className={`px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wide ${statusColor.bg} ${statusColor.text}`}
+            >
+              {job.status}
+            </span>
+          </div>
         </div>
 
         {scoreObj && (

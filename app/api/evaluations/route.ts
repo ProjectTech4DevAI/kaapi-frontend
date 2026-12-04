@@ -24,13 +24,14 @@ export async function GET(request: NextRequest) {
 
 /**
  * POST /api/evaluations
- * Creates a new evaluation job
+ * Creates a new evaluation job. Creation is v2-only on the backend (always
+ * fast and judged); the v1 POST no longer exists.
  */
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
 
-    const { status, data } = await apiClient(request, "/api/v1/evaluations", {
+    const { status, data } = await apiClient(request, "/api/v2/evaluations", {
       method: "POST",
       body: JSON.stringify(body),
     });

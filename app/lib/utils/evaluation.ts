@@ -71,13 +71,18 @@ export function isGroupedFormat(
 export function getOverallScore(
   score: ScoreObject | null | undefined,
 ): OverallScore | null {
-  if (!score || !isNewScoreObjectV2(score)) return null;
+  // Traces are not required: the list endpoint returns summary + overall only.
+  if (!hasSummaryScores(score)) return null;
   return score.overall ?? null;
 }
 
 export function getAiSummary(
   score: ScoreObject | null | undefined,
 ): string | null {
+  // The backend nests the summary under `overall`; the top-level field is the
+  // older location.
+  const nested = getOverallScore(score)?.ai_summary;
+  if (nested) return nested;
   if (!score || !isNewScoreObjectV2(score)) return null;
   return score.ai_summary ?? null;
 }
@@ -89,6 +94,8 @@ const VERDICT_TONE_MAP: Record<string, VerdictTone> = {
   passed: "success",
   excellent: "success",
   good: "success",
+  "needs refinement": "warning",
+  "needs improvement": "error",
   warning: "warning",
   moderate: "warning",
   fail: "error",

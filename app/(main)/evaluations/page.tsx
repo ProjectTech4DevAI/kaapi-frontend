@@ -3,6 +3,7 @@
  *
  * Tab 1 - Datasets: Create QnA datasets with CSV upload
  * Tab 2 - Evaluations: Configure and run evaluations, view results
+ * Tab 3 - Iteration Loops: Run the self-driving eval -> improve-prompt loop
  */
 
 "use client";
@@ -18,8 +19,12 @@ import { useApp } from "@/app/lib/context/AppContext";
 import { FeatureGateModal, LoginModal } from "@/app/components/auth";
 import { Loader, TabNavigation } from "@/app/components/ui";
 import { useToast } from "@/app/hooks/useToast";
-import { DatasetsTab, EvaluationsTab } from "@/app/components/evaluations";
-import { Tab } from "@/app/lib/types/evaluation";
+import {
+  DatasetsTab,
+  EvaluationsTab,
+  IterationsTab,
+} from "@/app/components/evaluations";
+import { TextEvalTab } from "@/app/lib/types/evaluation";
 
 const leftPanelWidth = 450;
 
@@ -27,10 +32,12 @@ function SimplifiedEvalContent() {
   const searchParams = useSearchParams();
   const toast = useToast();
 
-  const [activeTab, setActiveTab] = useState<Tab>(() => {
+  const [activeTab, setActiveTab] = useState<TextEvalTab>(() => {
     const tabParam = searchParams.get("tab");
-    return tabParam === "evaluations" || tabParam === "datasets"
-      ? (tabParam as Tab)
+    return tabParam === "evaluations" ||
+      tabParam === "datasets" ||
+      tabParam === "iterations"
+      ? (tabParam as TextEvalTab)
       : "datasets";
   });
 
@@ -316,9 +323,10 @@ function SimplifiedEvalContent() {
             tabs={[
               { id: "datasets", label: "Datasets" },
               { id: "evaluations", label: "Evaluations" },
+              { id: "iterations", label: "Iteration Loops" },
             ]}
             activeTab={activeTab}
-            onTabChange={(tabId) => setActiveTab(tabId as Tab)}
+            onTabChange={(tabId) => setActiveTab(tabId as TextEvalTab)}
           />
 
           {!mounted || !isAuthenticated ? (
@@ -358,6 +366,13 @@ function SimplifiedEvalContent() {
               apiKey={apiKey}
               loadStoredDatasets={loadStoredDatasets}
               toast={toast}
+            />
+          ) : activeTab === "iterations" ? (
+            <IterationsTab
+              leftPanelWidth={leftPanelWidth}
+              apiKey={apiKey}
+              storedDatasets={storedDatasets}
+              setActiveTab={setActiveTab}
             />
           ) : (
             <EvaluationsTab

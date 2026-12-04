@@ -14,6 +14,7 @@ export { default as IterationReportSummary } from "./IterationReportSummary";
 export { default as IterationRoundsTable } from "./IterationRoundsTable";
 export { default as IterationRunCard } from "./IterationRunCard";
 export { default as IterationsTab } from "./IterationsTab";
+export { default as MetricScoreBars } from "./MetricScoreBars";
 export { default as MetricsOverview } from "./MetricsOverview";
 export { default as OverallScoreCard } from "./OverallScoreCard";
 export { default as RunEvaluationForm } from "./RunEvaluationForm";

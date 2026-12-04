@@ -2,13 +2,11 @@
 
 import { useState } from "react";
 import type { EvalLatency, OverallScore } from "@/app/lib/types/evaluation";
-import { getVerdictBand, VerdictBand } from "@/app/lib/utils/evaluation";
 import {
-  CheckCircleIcon,
-  ChevronDownIcon,
-  ErrorCircleIcon,
-  WarningTriangleIcon,
-} from "@/app/components/icons";
+  getVerdictBand,
+  VERDICT_DOT_CLASSES,
+} from "@/app/lib/utils/evaluation";
+import { ChevronDownIcon } from "@/app/components/icons";
 import { ClockIcon } from "@/app/components/icons/evaluations";
 import MarkdownContent from "@/app/components/chat/MarkdownContent";
 import OverallScoreRing from "./OverallScoreRing";
@@ -21,41 +19,10 @@ interface OverallScoreCardProps {
 
 const SUMMARY_COLLAPSE_CHARS = 320;
 
-const TONES: Record<
-  VerdictBand,
-  {
-    box: string;
-    border: string;
-    accent: string;
-    chip: string;
-    fade: string;
-    Icon: typeof CheckCircleIcon;
-  }
-> = {
-  good: {
-    box: "bg-status-success-bg",
-    border: "border-status-success-border",
-    accent: "text-status-success",
-    chip: "bg-status-success/15 text-status-success-text",
-    fade: "from-status-success-bg",
-    Icon: CheckCircleIcon,
-  },
-  needs_refinement: {
-    box: "bg-status-warning-bg",
-    border: "border-status-warning-border",
-    accent: "text-status-warning",
-    chip: "bg-status-warning/20 text-status-warning-text",
-    fade: "from-status-warning-bg",
-    Icon: WarningTriangleIcon,
-  },
-  needs_improvement: {
-    box: "bg-status-error-bg",
-    border: "border-status-error-border",
-    accent: "text-status-error",
-    chip: "bg-status-error/15 text-status-error-text",
-    fade: "from-status-error-bg",
-    Icon: ErrorCircleIcon,
-  },
+/** Fades the clamped summary out at the bottom, whatever the background. */
+const CLAMP_FADE: React.CSSProperties = {
+  maskImage: "linear-gradient(to bottom, black 55%, transparent)",
+  WebkitMaskImage: "linear-gradient(to bottom, black 55%, transparent)",
 };
 
 function formatLatency(ms: number): string {
@@ -74,26 +41,21 @@ export default function OverallScoreCard({
   const [expanded, setExpanded] = useState(false);
   const band =
     getVerdictBand(overall.overall_score, "NUMERIC") ?? "needs_refinement";
-  const tone = TONES[band];
   const responseMs = latency?.response?.avg_latency_ms;
   const isLong = (summary?.length ?? 0) > SUMMARY_COLLAPSE_CHARS;
   const isClamped = isLong && !expanded;
 
   return (
-    <div
-      className={`rounded-xl p-5 flex flex-col sm:flex-row items-start gap-5 border shadow-md ${tone.box} ${tone.border}`}
-    >
-      <OverallScoreRing
-        score={overall.overall_score}
-        colorClass={tone.accent}
-      />
+    <div className="rounded-xl p-5 flex flex-col sm:flex-row items-start gap-5 border border-accent-subtle/60 bg-accent-primary/5 shadow-md">
+      <OverallScoreRing score={overall.overall_score} />
 
       <div className="min-w-0 flex-1 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold ${tone.chip}`}
-          >
-            <tone.Icon className="w-4 h-4 shrink-0" />
+          <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-bg-primary text-text-primary shadow-sm">
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${VERDICT_DOT_CLASSES[band]}`}
+              aria-hidden="true"
+            />
             {overall.verdict}
           </span>
           {typeof responseMs === "number" && (
@@ -110,24 +72,20 @@ export default function OverallScoreCard({
         {summary && (
           <>
             <div
-              className={`relative ${isClamped ? "max-h-24 overflow-hidden" : ""}`}
+              className={isClamped ? "max-h-24 overflow-hidden" : ""}
+              style={isClamped ? CLAMP_FADE : undefined}
             >
               <MarkdownContent
                 text={summary}
                 className="text-sm leading-relaxed text-text-primary"
               />
-              {isClamped && (
-                <div
-                  className={`pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-linear-to-t to-transparent ${tone.fade}`}
-                />
-              )}
             </div>
             {isLong && (
               <button
                 type="button"
                 onClick={() => setExpanded((prev) => !prev)}
                 aria-expanded={expanded}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-bg-primary text-text-primary shadow-sm cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-bg-primary text-accent-primary shadow-sm cursor-pointer hover:bg-accent-primary/5 transition-colors"
               >
                 {expanded ? "Show less" : "Read full summary"}
                 <ChevronDownIcon

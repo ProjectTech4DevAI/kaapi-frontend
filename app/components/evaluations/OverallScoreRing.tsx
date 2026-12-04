@@ -3,8 +3,6 @@
 interface OverallScoreRingProps {
   score: number;
   max?: number;
-  /** Tailwind text colour class; drives the arc and the number. */
-  colorClass: string;
 }
 
 const SIZE = 104;
@@ -16,7 +14,6 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 export default function OverallScoreRing({
   score,
   max = 5,
-  colorClass,
 }: OverallScoreRingProps) {
   const fraction = Math.min(Math.max(score / max, 0), 1);
 
@@ -34,7 +31,7 @@ export default function OverallScoreRing({
           r={RADIUS}
           fill="none"
           strokeWidth={STROKE}
-          className="stroke-neutral-200"
+          className="stroke-accent-primary/15"
         />
         <circle
           cx={SIZE / 2}
@@ -46,12 +43,12 @@ export default function OverallScoreRing({
           strokeLinecap="round"
           strokeDasharray={CIRCUMFERENCE}
           strokeDashoffset={CIRCUMFERENCE * (1 - fraction)}
-          className={colorClass}
+          className="text-accent-primary"
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <div className="tabular-nums leading-none">
-          <span className={`text-xl font-bold ${colorClass}`}>
+          <span className="text-xl font-bold text-accent-primary">
             {score.toFixed(2)}
           </span>
           <span className="text-xs font-semibold text-text-secondary">

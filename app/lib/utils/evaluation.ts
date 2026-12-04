@@ -17,6 +17,12 @@ export const VERDICT_LABELS: Record<VerdictBand, string> = {
   needs_improvement: "Needs Improvement",
 };
 
+export const VERDICT_DOT_CLASSES: Record<VerdictBand, string> = {
+  good: "bg-status-success",
+  needs_refinement: "bg-status-warning",
+  needs_improvement: "bg-status-error",
+};
+
 /**
  * Judge-metric scores are banded 0-5: Good (4-5), Needs Refinement (2-3),
  * Needs Improvement (0-1). Cosine scores and categorical/N/A entries carry

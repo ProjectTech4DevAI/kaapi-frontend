@@ -4,7 +4,11 @@ import type {
   ScoreBreakdownItem,
   SummaryScore,
 } from "@/app/lib/types/evaluation";
-import { getVerdictBand, VerdictBand } from "@/app/lib/utils/evaluation";
+import {
+  getVerdictBand,
+  VERDICT_DOT_CLASSES,
+  VerdictBand,
+} from "@/app/lib/utils/evaluation";
 import { InfoTooltip } from "@/app/components/ui";
 
 interface MetricScoreBarsProps {
@@ -19,15 +23,6 @@ interface MetricScoreBarsProps {
 
 const MAX_SCORE = 5;
 const SEGMENTS = Array.from({ length: MAX_SCORE }, (_, i) => i);
-
-const BAND_TONES: Record<VerdictBand, { fill: string; text: string }> = {
-  good: { fill: "bg-status-success", text: "text-status-success" },
-  needs_refinement: {
-    fill: "bg-status-warning",
-    text: "text-status-warning",
-  },
-  needs_improvement: { fill: "bg-status-error", text: "text-status-error" },
-};
 
 const LEGEND: { band: VerdictBand; label: string }[] = [
   { band: "needs_improvement", label: "Below 2 needs improvement" },
@@ -69,7 +64,6 @@ export default function MetricScoreBars({
         const band =
           getVerdictBand(score.avg, score.data_type, score.name) ??
           "needs_improvement";
-        const tone = BAND_TONES[band];
         const weight = findWeight(breakdown, score.name);
 
         return (
@@ -86,12 +80,18 @@ export default function MetricScoreBars({
                 )}
                 <InfoTooltip text={pairsLabel(score, totalItems)} />
               </div>
-              <div className="shrink-0 tabular-nums">
-                <span className={`text-sm font-bold ${tone.text}`}>
-                  {score.avg !== undefined ? score.avg.toFixed(2) : "N/A"}
-                </span>
-                <span className="text-xs text-text-secondary">
-                  /{MAX_SCORE}
+              <div className="shrink-0 flex items-center gap-1.5 tabular-nums">
+                <span
+                  className={`w-2 h-2 rounded-full ${VERDICT_DOT_CLASSES[band]}`}
+                  aria-hidden="true"
+                />
+                <span>
+                  <span className="text-sm font-bold text-text-primary">
+                    {score.avg !== undefined ? score.avg.toFixed(2) : "N/A"}
+                  </span>
+                  <span className="text-xs text-text-secondary">
+                    /{MAX_SCORE}
+                  </span>
                 </span>
               </div>
             </div>
@@ -105,10 +105,10 @@ export default function MetricScoreBars({
                 return (
                   <div
                     key={index}
-                    className="h-2 flex-1 rounded-full bg-neutral-200/70 overflow-hidden"
+                    className="h-2 flex-1 rounded-full bg-accent-primary/10 overflow-hidden"
                   >
                     <div
-                      className={`h-full rounded-full ${tone.fill}`}
+                      className="h-full rounded-full bg-accent-primary"
                       style={{ width: `${filled * 100}%` }}
                     />
                   </div>
@@ -144,7 +144,7 @@ export default function MetricScoreBars({
         {LEGEND.map((entry) => (
           <span key={entry.band} className="inline-flex items-center gap-1.5">
             <span
-              className={`w-2 h-2 rounded-full ${BAND_TONES[entry.band].fill}`}
+              className={`w-2 h-2 rounded-full ${VERDICT_DOT_CLASSES[entry.band]}`}
             />
             {entry.label}
           </span>

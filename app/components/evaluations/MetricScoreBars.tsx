@@ -122,7 +122,7 @@ export default function MetricScoreBars({
       {missingNames.map((name) => {
         const weight = findWeight(breakdown, name);
         return (
-          <div key={name} className="flex items-center justify-between gap-3">
+          <div key={name}>
             <div className="flex items-center gap-1.5 min-w-0 text-sm">
               <span className="font-semibold text-text-primary truncate">
                 {name}
@@ -133,9 +133,9 @@ export default function MetricScoreBars({
                 </span>
               )}
             </div>
-            <span className="shrink-0 text-xs italic text-text-secondary">
+            <p className="mt-1 text-xs italic text-text-secondary">
               No result for this run
-            </span>
+            </p>
           </div>
         );
       })}

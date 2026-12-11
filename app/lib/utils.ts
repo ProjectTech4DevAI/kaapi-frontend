@@ -22,6 +22,11 @@ import {
 } from "@/app/lib/modelSchema";
 import { STORAGE_KEYS } from "@/app/lib/constants";
 import { TraceScore } from "@/app/lib/types/evaluation";
+import {
+  getVerdictBand,
+  isFivePointScore,
+  type VerdictBand,
+} from "@/app/lib/utils/evaluation";
 
 export function timeAgo(dateStr: string): string {
   const date =
@@ -304,49 +309,44 @@ export const sanitizeCSVCell = (
   return `"${sanitized}"`;
 };
 
-const FIVE_POINT_SCORE_NAMES = new Set([
-  "adherence to ground truth",
-  "adherence to prompt",
-  "adherence to knowledge base",
-]);
+const SCORE_TONES = {
+  good: { color: "#15803d", bg: "#dcfce7" },
+  warn: { color: "#92400e", bg: "#fef3c7" },
+  bad: { color: "#dc2626", bg: "#fee2e2" },
+  neutral: { color: "#171717", bg: "#fafafa" },
+} as const;
 
-const isFivePointScore = (name?: string): boolean =>
-  !!name && FIVE_POINT_SCORE_NAMES.has(name.toLowerCase());
+type ScoreTone = keyof typeof SCORE_TONES;
+
+const CATEGORICAL_TONES: Record<string, ScoreTone> = {
+  CORRECT: "good",
+  PARTIAL: "warn",
+  INCORRECT: "bad",
+};
+
+const VERDICT_TONES: Record<VerdictBand, ScoreTone> = {
+  good: "good",
+  needs_refinement: "warn",
+  needs_improvement: "bad",
+};
 
 const formatCategoricalScore = (value: number | string) => {
   const catValue = String(value);
-  let color = "#171717";
-  let bg = "#fafafa";
-
-  if (catValue === "CORRECT") {
-    color = "#15803d";
-    bg = "#dcfce7";
-  } else if (catValue === "PARTIAL") {
-    color = "#92400e";
-    bg = "#fef3c7";
-  } else if (catValue === "INCORRECT") {
-    color = "#dc2626";
-    bg = "#fee2e2";
-  }
-
-  return { value: catValue, color, bg };
+  return {
+    value: catValue,
+    ...SCORE_TONES[CATEGORICAL_TONES[catValue] ?? "neutral"],
+  };
 };
 
-// Traffic light thresholds for v2 judge metrics: 0-1 needs improvement, 2-3 could improve, 4-5 good.
 const formatFivePointScore = (numValue: number) => {
-  if (numValue >= 4)
-    return { value: String(numValue), color: "#15803d", bg: "#dcfce7" };
-  if (numValue >= 2)
-    return { value: String(numValue), color: "#92400e", bg: "#fef3c7" };
-  return { value: String(numValue), color: "#dc2626", bg: "#fee2e2" };
+  const band = getVerdictBand(numValue, "NUMERIC") ?? "needs_improvement";
+  return { value: String(numValue), ...SCORE_TONES[VERDICT_TONES[band]] };
 };
 
-// Legacy thresholds for cosine similarity / correctness on a 0-1 scale.
 const formatUnitScaleScore = (numValue: number) => {
-  const value = numValue.toFixed(2);
-  if (numValue >= 0.7) return { value, color: "#15803d", bg: "#dcfce7" };
-  if (numValue >= 0.5) return { value, color: "#92400e", bg: "#fef3c7" };
-  return { value, color: "#dc2626", bg: "#fee2e2" };
+  const tone: ScoreTone =
+    numValue >= 0.7 ? "good" : numValue >= 0.5 ? "warn" : "bad";
+  return { value: numValue.toFixed(2), ...SCORE_TONES[tone] };
 };
 
 export const formatScoreValue = (score: TraceScore | undefined) => {

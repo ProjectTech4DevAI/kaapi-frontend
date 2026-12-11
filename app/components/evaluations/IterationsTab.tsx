@@ -6,14 +6,16 @@ import { Tab } from "@/app/lib/types/evaluation";
 import { useAuth } from "@/app/lib/context/AuthContext";
 import { useToast } from "@/app/hooks/useToast";
 import { useEvaluationIterations } from "@/app/hooks/useEvaluationIterations";
-import { Button, Modal } from "@/app/components/ui";
+import { Button } from "@/app/components/ui";
 import { PlusIcon } from "@/app/components/icons";
 import {
   ITERATION_MAX_ROUNDS_CAP,
   ITERATION_NAME_MIN_LENGTH,
   parseMaxRounds,
 } from "@/app/lib/utils/evaluationIteration";
+import { isRunFormReady } from "@/app/lib/utils/evaluation";
 import RunIterationForm from "./RunIterationForm";
+import RunFormPanel from "./RunFormPanel";
 
 const LOOP_STEPS = [
   {
@@ -65,14 +67,14 @@ export default function IterationsTab({
   const selectedDataset = storedDatasets.find(
     (d) => d.dataset_id.toString() === selectedDatasetId,
   );
-  const canRun = Boolean(
-    experimentName.trim() &&
-    selectedDatasetId &&
-    selectedConfigId &&
-    selectedConfigVersion &&
-    !isStarting &&
-    selectedDataset?.eligible_for_fast !== false,
-  );
+  const canRun = isRunFormReady({
+    experimentName,
+    selectedDatasetId,
+    selectedConfigId,
+    selectedConfigVersion,
+    isBusy: isStarting,
+    selectedDataset,
+  });
 
   const handleRun = async () => {
     setNameError("");
@@ -208,23 +210,14 @@ export default function IterationsTab({
         </div>
       </div>
 
-      <div
-        className="hidden lg:flex shrink-0 border-l flex-col overflow-hidden bg-bg-primary border-border"
-        style={{ width: `${leftPanelWidth}px` }}
-      >
-        <RunIterationForm {...formProps} />
-      </div>
-
-      {/* Mobile/tablet: form rendered in a modal */}
-      <Modal
-        open={isFormModalOpen}
-        onClose={() => setIsFormModalOpen(false)}
+      <RunFormPanel
+        width={leftPanelWidth}
         title="Run Iteration Loop"
-        maxWidth="max-w-2xl"
-        maxHeight="max-h-[90vh]"
+        isModalOpen={isFormModalOpen}
+        onCloseModal={() => setIsFormModalOpen(false)}
       >
         <RunIterationForm {...formProps} />
-      </Modal>
+      </RunFormPanel>
     </div>
   );
 }

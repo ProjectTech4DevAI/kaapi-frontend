@@ -1,10 +1,12 @@
 "use client";
 
 import { Dataset } from "@/app/lib/types/dataset";
-import { Button, Field, Select } from "@/app/components/ui";
-import { CheckCircleIcon, PlayIcon } from "@/app/components/icons";
+import { Field } from "@/app/components/ui";
+import { CheckCircleIcon } from "@/app/components/icons";
 import ConfigSelector from "@/app/components/ConfigSelector";
 import EvalDatasetDescription from "./EvalDatasetDescription";
+import EvalDatasetSelect from "./EvalDatasetSelect";
+import RunFormFooter from "./RunFormFooter";
 import { Tab } from "@/app/lib/types/evaluation";
 import { MAX_NAME_LENGTH } from "@/app/lib/constants";
 
@@ -47,8 +49,6 @@ export default function RunEvaluationForm({
   nameError,
   submitError,
 }: RunEvaluationFormProps) {
-  const datasetEligible = selectedDataset?.eligible_for_fast !== false;
-
   return (
     <div className="flex-1 overflow-auto p-4 space-y-4">
       <div>
@@ -82,35 +82,13 @@ export default function RunEvaluationForm({
         experimentName={experimentName}
       />
 
-      <div className="pt-2">
-        <label className="block text-xs font-medium mb-1.5 text-text-secondary">
-          Select Dataset *
-        </label>
-        {storedDatasets.length === 0 ? (
-          <div className="border rounded-md p-8 text-center border-border">
-            <p className="text-sm text-text-secondary">No datasets available</p>
-            <p className="text-xs mt-1 text-text-secondary">
-              Create a dataset first in the{" "}
-              <button
-                onClick={() => setActiveTab("datasets")}
-                className="underline text-accent-primary cursor-pointer"
-              >
-                Datasets tab
-              </button>
-            </p>
-          </div>
-        ) : (
-          <Select
-            value={selectedDatasetId}
-            onChange={(e) => setSelectedDatasetId(e.target.value)}
-            placeholder="-- Select a dataset --"
-            options={storedDatasets.map((dataset) => ({
-              value: String(dataset.dataset_id),
-              label: `${dataset.dataset_name} (${dataset.total_items} items)`,
-            }))}
-          />
-        )}
-      </div>
+      <EvalDatasetSelect
+        storedDatasets={storedDatasets}
+        selectedDataset={selectedDataset}
+        selectedDatasetId={selectedDatasetId}
+        setSelectedDatasetId={setSelectedDatasetId}
+        setActiveTab={setActiveTab}
+      />
 
       {selectedDataset && (
         <div className="border rounded-lg p-3 border-status-success bg-green-600/2 overflow-hidden">
@@ -150,39 +128,14 @@ export default function RunEvaluationForm({
         </div>
       )}
 
-      {selectedDataset && !datasetEligible && (
-        <p className="text-xs text-status-error-text">
-          This dataset exceeds the evaluation size limit — pick a smaller one.
-        </p>
-      )}
-
-      {submitError && (
-        <div className="rounded-lg px-3 py-2 bg-status-error-bg border border-status-error-border">
-          <p className="text-sm text-status-error-text">{submitError}</p>
-        </div>
-      )}
-
-      <div className="pt-2">
-        <Button
-          variant="primary"
-          size="lg"
-          fullWidth
-          onClick={onRun}
-          disabled={!canRun}
-        >
-          {isEvaluating ? (
-            <>
-              <div className="w-4 h-4 border-2 border-text-secondary border-t-transparent rounded-full animate-spin" />
-              Running Evaluation...
-            </>
-          ) : (
-            <>
-              <PlayIcon className="w-5 h-5" />
-              Run Evaluation
-            </>
-          )}
-        </Button>
-      </div>
+      <RunFormFooter
+        label="Run Evaluation"
+        busyLabel="Running Evaluation..."
+        isBusy={isEvaluating}
+        canRun={canRun}
+        onRun={onRun}
+        submitError={submitError}
+      />
     </div>
   );
 }

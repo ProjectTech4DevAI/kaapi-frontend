@@ -69,10 +69,12 @@ export default function CategoryMetricsTable({
                 <td className="px-5 py-2.5 text-sm text-right tabular-nums text-text-primary">
                   <span className="inline-flex items-center gap-1.5">
                     {formatScore(row.avg_correctness)}
-                    <VerdictBadge
-                      value={row.avg_correctness}
-                      dataType="NUMERIC"
-                    />
+                    {isJudgeRun && (
+                      <VerdictBadge
+                        value={row.avg_correctness}
+                        dataType="NUMERIC"
+                      />
+                    )}
                   </span>
                 </td>
               </tr>

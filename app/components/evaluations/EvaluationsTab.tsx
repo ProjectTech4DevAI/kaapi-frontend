@@ -6,9 +6,10 @@ import { Dataset } from "@/app/lib/types/dataset";
 import { AssistantConfig, EvalJob, Tab } from "@/app/lib/types/evaluation";
 import type { IterationLoopFilter } from "@/app/lib/types/evaluationIteration";
 import { useAuth } from "@/app/lib/context/AuthContext";
-import { Modal } from "@/app/components/ui";
+import { isRunFormReady } from "@/app/lib/utils/evaluation";
 import EvalRunsList from "./EvalRunsList";
 import RunEvaluationForm from "./RunEvaluationForm";
+import RunFormPanel from "./RunFormPanel";
 
 export interface EvaluationsTabProps {
   leftPanelWidth: number;
@@ -64,15 +65,14 @@ export default function EvaluationsTab({
   const selectedDataset = storedDatasets.find(
     (d) => d.dataset_id.toString() === selectedDatasetId,
   );
-  const datasetTooLarge = selectedDataset?.eligible_for_fast === false;
-  const canRun = Boolean(
-    experimentName.trim() &&
-    selectedDatasetId &&
-    selectedConfigId &&
-    selectedConfigVersion &&
-    !isEvaluating &&
-    !datasetTooLarge,
-  );
+  const canRun = isRunFormReady({
+    experimentName,
+    selectedDatasetId,
+    selectedConfigId,
+    selectedConfigVersion,
+    isBusy: isEvaluating,
+    selectedDataset,
+  });
 
   const { isAuthenticated } = useAuth();
 
@@ -178,23 +178,14 @@ export default function EvaluationsTab({
         onClearLoopFilter={() => setLoopFilter(null)}
       />
 
-      <div
-        className="hidden lg:flex shrink-0 border-l flex-col overflow-hidden bg-bg-primary border-border"
-        style={{ width: `${leftPanelWidth}px` }}
-      >
-        <RunEvaluationForm {...formProps} />
-      </div>
-
-      {/* Mobile/tablet — form rendered in a modal */}
-      <Modal
-        open={isFormModalOpen}
-        onClose={() => setIsFormModalOpen(false)}
+      <RunFormPanel
+        width={leftPanelWidth}
         title="Run New Evaluation"
-        maxWidth="max-w-2xl"
-        maxHeight="max-h-[90vh]"
+        isModalOpen={isFormModalOpen}
+        onCloseModal={() => setIsFormModalOpen(false)}
       >
         <RunEvaluationForm {...formProps} />
-      </Modal>
+      </RunFormPanel>
     </div>
   );
 }

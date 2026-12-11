@@ -4,14 +4,14 @@ import type { EvalJob, SummaryScore } from "@/app/lib/types/evaluation";
 import {
   getOverallScore,
   getScoreObject,
+  JUDGE_METRICS,
   getVerdictBand,
+  isSameMetric,
   isCosineScoreName,
 } from "@/app/lib/utils/evaluation";
 import { Button } from "@/app/components/ui";
 import { RefreshIcon, WarningTriangleIcon } from "@/app/components/icons";
 import MetricScoreBars from "./MetricScoreBars";
-
-const KNOWLEDGE_BASE_METRIC = "Adherence to Knowledge Base";
 
 interface MetricsOverviewProps {
   job: EvalJob;
@@ -42,13 +42,13 @@ export default function MetricsOverview({
     getVerdictBand(s.avg, s.data_type, s.name) !== null;
   const bandedScores = numericScores.filter(isBanded);
   const isKnowledgeBase = (s: SummaryScore) =>
-    s.name.toLowerCase() === KNOWLEDGE_BASE_METRIC.toLowerCase();
+    isSameMetric(s.name, JUDGE_METRICS.KNOWLEDGE_BASE);
   const plainScores = numericScores.filter(
     (s) => !isBanded(s) && !isKnowledgeBase(s),
   );
   const missingNames =
     isJudgeRun && bandedScores.length > 0 && !bandedScores.some(isKnowledgeBase)
-      ? [KNOWLEDGE_BASE_METRIC]
+      ? [JUDGE_METRICS.KNOWLEDGE_BASE]
       : [];
   const breakdown = getOverallScore(getScoreObject(job))?.breakdown;
 

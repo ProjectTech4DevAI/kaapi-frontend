@@ -1,8 +1,7 @@
 "use client";
 
 import { Dataset } from "@/app/lib/types/dataset";
-import { Button, Field, Select } from "@/app/components/ui";
-import { PlayIcon } from "@/app/components/icons";
+import { Field } from "@/app/components/ui";
 import ConfigSelector from "@/app/components/ConfigSelector";
 import { Tab } from "@/app/lib/types/evaluation";
 import { MAX_NAME_LENGTH } from "@/app/lib/constants";
@@ -10,6 +9,9 @@ import {
   ITERATION_DEFAULT_MAX_ROUNDS,
   ITERATION_MAX_ROUNDS_CAP,
 } from "@/app/lib/utils/evaluationIteration";
+import { JUDGE_METRICS } from "@/app/lib/utils/evaluation";
+import EvalDatasetSelect from "./EvalDatasetSelect";
+import RunFormFooter from "./RunFormFooter";
 
 interface RunIterationFormProps {
   storedDatasets: Dataset[];
@@ -52,8 +54,6 @@ export default function RunIterationForm({
   maxRoundsError,
   submitError,
 }: RunIterationFormProps) {
-  const datasetEligible = selectedDataset?.eligible_for_fast !== false;
-
   return (
     <div className="flex-1 overflow-auto p-4 space-y-4">
       <div>
@@ -89,41 +89,14 @@ export default function RunIterationForm({
         compact
       />
 
-      <div className="pt-2">
-        <label className="block text-xs font-medium mb-1.5 text-text-secondary">
-          Select Dataset *
-        </label>
-        {storedDatasets.length === 0 ? (
-          <div className="border rounded-md p-8 text-center border-border">
-            <p className="text-sm text-text-secondary">No datasets available</p>
-            <p className="text-xs mt-1 text-text-secondary">
-              Create a dataset first in the{" "}
-              <button
-                onClick={() => setActiveTab("datasets")}
-                className="underline text-accent-primary cursor-pointer"
-              >
-                Datasets tab
-              </button>
-            </p>
-          </div>
-        ) : (
-          <Select
-            value={selectedDatasetId}
-            onChange={(e) => setSelectedDatasetId(e.target.value)}
-            placeholder="-- Select a dataset --"
-            disabled={isStarting}
-            options={storedDatasets.map((dataset) => ({
-              value: String(dataset.dataset_id),
-              label: `${dataset.dataset_name} (${dataset.total_items} items)`,
-            }))}
-          />
-        )}
-        {selectedDataset && !datasetEligible && (
-          <p className="text-xs mt-1 text-status-error-text">
-            This dataset exceeds the evaluation size limit. Pick a smaller one.
-          </p>
-        )}
-      </div>
+      <EvalDatasetSelect
+        storedDatasets={storedDatasets}
+        selectedDataset={selectedDataset}
+        selectedDatasetId={selectedDatasetId}
+        setSelectedDatasetId={setSelectedDatasetId}
+        setActiveTab={setActiveTab}
+        disabled={isStarting}
+      />
 
       <div>
         <Field
@@ -145,42 +118,23 @@ export default function RunIterationForm({
       <div className="rounded-lg px-3 py-2 bg-bg-secondary text-xs text-text-secondary space-y-1">
         <p>
           <span className="font-medium text-text-primary">Stop score</span> is
-          the mean of Adherence to Ground Truth and Adherence to Prompt. It
-          decides when the loop stops and which round is best.
+          the mean of {JUDGE_METRICS.GROUND_TRUTH} and {JUDGE_METRICS.PROMPT}.
+          It decides when the loop stops and which round is best.
         </p>
         <p>
-          Adherence to Knowledge Base is shown for each round for reference
+          {JUDGE_METRICS.KNOWLEDGE_BASE} is shown for each round for reference
           only. It does not affect the loop.
         </p>
       </div>
 
-      {submitError && (
-        <div className="rounded-lg px-3 py-2 bg-status-error-bg border border-status-error-border">
-          <p className="text-sm text-status-error-text">{submitError}</p>
-        </div>
-      )}
-
-      <div className="pt-2">
-        <Button
-          variant="primary"
-          size="lg"
-          fullWidth
-          onClick={onRun}
-          disabled={!canRun}
-        >
-          {isStarting ? (
-            <>
-              <div className="w-4 h-4 border-2 border-text-secondary border-t-transparent rounded-full animate-spin" />
-              Starting Loop...
-            </>
-          ) : (
-            <>
-              <PlayIcon className="w-5 h-5" />
-              Run Iteration Loop
-            </>
-          )}
-        </Button>
-      </div>
+      <RunFormFooter
+        label="Run Iteration Loop"
+        busyLabel="Starting Loop..."
+        isBusy={isStarting}
+        canRun={canRun}
+        onRun={onRun}
+        submitError={submitError}
+      />
     </div>
   );
 }

@@ -23,18 +23,29 @@ export const VERDICT_DOT_CLASSES: Record<VerdictBand, string> = {
   needs_improvement: "bg-status-error",
 };
 
-/**
- * Judge-metric scores are banded 0-5: Good (4-5), Needs Refinement (2-3),
- * Needs Improvement (0-1). Cosine scores and categorical/N/A entries carry
- * no verdict, so this returns null for them.
- */
+export const JUDGE_METRICS = {
+  GROUND_TRUTH: "Adherence to Ground Truth",
+  PROMPT: "Adherence to Prompt",
+  KNOWLEDGE_BASE: "Adherence to Knowledge Base",
+} as const;
+
+const FIVE_POINT_SCORE_NAMES = new Set<string>(
+  Object.values(JUDGE_METRICS).map((name) => name.toLowerCase()),
+);
+
+export const isFivePointScore = (name?: string): boolean =>
+  !!name && FIVE_POINT_SCORE_NAMES.has(name.toLowerCase());
+
+export const isSameMetric = (a: string, b: string): boolean =>
+  a.toLowerCase() === b.toLowerCase();
+
 export function getVerdictBand(
   value: number | string | null | undefined,
   dataType: "NUMERIC" | "CATEGORICAL" | undefined,
   name?: string,
 ): VerdictBand | null {
   if (dataType === "CATEGORICAL") return null;
-  if (name && /cosine/i.test(name)) return null;
+  if (name && !isFivePointScore(name)) return null;
   if (value === null || value === undefined) return null;
 
   const numValue = Number(value);
@@ -109,4 +120,31 @@ export function normalizeToIndividualScores(
     }
     return { trace_id: "", trace_scores: [] };
   });
+}
+
+interface RunFormState {
+  experimentName: string;
+  selectedDatasetId: string;
+  selectedConfigId: string;
+  selectedConfigVersion: number;
+  isBusy: boolean;
+  selectedDataset?: { eligible_for_fast?: boolean | null };
+}
+
+export function isRunFormReady({
+  experimentName,
+  selectedDatasetId,
+  selectedConfigId,
+  selectedConfigVersion,
+  isBusy,
+  selectedDataset,
+}: RunFormState): boolean {
+  return Boolean(
+    experimentName.trim() &&
+    selectedDatasetId &&
+    selectedConfigId &&
+    selectedConfigVersion &&
+    !isBusy &&
+    selectedDataset?.eligible_for_fast !== false,
+  );
 }

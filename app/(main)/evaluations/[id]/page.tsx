@@ -405,7 +405,8 @@ export default function EvaluationReport() {
                   {overallScore && (
                     <OverallScoreCard
                       overall={overallScore}
-                      summary={isFormatSwitching ? null : aiSummary}
+                      summary={aiSummary}
+                      isSummaryLoading={isFormatSwitching}
                       latency={job.latency}
                     />
                   )}

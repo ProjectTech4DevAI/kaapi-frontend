@@ -148,3 +148,7 @@ export function isRunFormReady({
     selectedDataset?.eligible_for_fast !== false,
   );
 }
+
+export function formatLatency(ms: number): string {
+  return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`;
+}

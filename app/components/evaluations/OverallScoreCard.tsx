@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { EvalLatency, OverallScore } from "@/app/lib/types/evaluation";
 import {
+  formatLatency,
   getVerdictBand,
   VERDICT_DOT_CLASSES,
 } from "@/app/lib/utils/evaluation";
@@ -15,28 +16,22 @@ interface OverallScoreCardProps {
   overall: OverallScore;
   summary?: string | null;
   latency?: EvalLatency | null;
+  isSummaryLoading?: boolean;
 }
 
 const SUMMARY_COLLAPSE_CHARS = 320;
+const SUMMARY_SKELETON_WIDTHS = ["w-full", "w-11/12", "w-3/5"];
 
-/** Fades the clamped summary out at the bottom, whatever the background. */
 const CLAMP_FADE: React.CSSProperties = {
   maskImage: "linear-gradient(to bottom, black 55%, transparent)",
   WebkitMaskImage: "linear-gradient(to bottom, black 55%, transparent)",
 };
 
-function formatLatency(ms: number): string {
-  return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`;
-}
-
-/**
- * Run-level rollup: score gauge, verdict, average response time and the AI
- * summary. Per-metric scores are not repeated here; Metrics Overview has them.
- */
 export default function OverallScoreCard({
   overall,
   summary,
   latency,
+  isSummaryLoading = false,
 }: OverallScoreCardProps) {
   const [expanded, setExpanded] = useState(false);
   const band =
@@ -69,7 +64,23 @@ export default function OverallScoreCard({
           )}
         </div>
 
-        {summary && (
+        {summary && isSummaryLoading && (
+          <div
+            className="space-y-2.5 animate-pulse"
+            role="status"
+            aria-label="Loading summary"
+          >
+            {SUMMARY_SKELETON_WIDTHS.map((width) => (
+              <div
+                key={width}
+                className={`h-3.5 rounded bg-accent-primary/10 ${width}`}
+              />
+            ))}
+            <div className="h-7 w-36 rounded-full bg-accent-primary/10" />
+          </div>
+        )}
+
+        {summary && !isSummaryLoading && (
           <>
             <div
               className={isClamped ? "max-h-24 overflow-hidden" : ""}

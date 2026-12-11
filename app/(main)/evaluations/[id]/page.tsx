@@ -277,8 +277,6 @@ export default function EvaluationReport() {
     job.status.toLowerCase() !== "completed" &&
     job.status.toLowerCase() !== "failed";
 
-  // v2 prompt recommendations require judge-scored traces; v1 runs only
-  // have cosine similarity and can't be iterated on.
   const isJudgedRun = !!scoreObject && isNewScoreObjectV2(scoreObject);
 
   return (

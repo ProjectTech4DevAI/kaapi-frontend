@@ -23,7 +23,6 @@ export const STORAGE_KEYS = {
   DOCUMENT_SIZES: "document_file_sizes",
   SIDEBAR_MENUS: "sidebar-expanded-menus",
   CHAT_STATE: "kaapi_chat_state",
-  EVAL_ITERATIONS: "kaapi_eval_iterations",
 } as const;
 
 export const COOKIE_KEYS = {

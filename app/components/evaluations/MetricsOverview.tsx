@@ -37,8 +37,6 @@ export default function MetricsOverview({
       (s) => job.total_items && s.total_pairs < job.total_items,
     ) && isJobInProgress;
 
-  // Judge metrics (0-5) render as score bars; anything without a verdict band
-  // (cosine similarity, 0-1) keeps the plain card.
   const numericScores = summaryScores.filter((s) => s.data_type === "NUMERIC");
   const isBanded = (s: SummaryScore) =>
     getVerdictBand(s.avg, s.data_type, s.name) !== null;
@@ -48,8 +46,6 @@ export default function MetricsOverview({
   const plainScores = numericScores.filter(
     (s) => !isBanded(s) && !isKnowledgeBase(s),
   );
-  // Judge runs without a knowledge base report no score for this metric; say
-  // so instead of silently dropping the row.
   const missingNames =
     isJudgeRun && bandedScores.length > 0 && !bandedScores.some(isKnowledgeBase)
       ? [KNOWLEDGE_BASE_METRIC]

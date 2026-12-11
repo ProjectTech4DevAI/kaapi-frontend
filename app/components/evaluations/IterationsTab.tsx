@@ -7,14 +7,30 @@ import { useAuth } from "@/app/lib/context/AuthContext";
 import { useToast } from "@/app/hooks/useToast";
 import { useEvaluationIterations } from "@/app/hooks/useEvaluationIterations";
 import { Button, Modal } from "@/app/components/ui";
-import { ClipboardIcon, PlusIcon, RefreshIcon } from "@/app/components/icons";
+import { PlusIcon } from "@/app/components/icons";
 import {
   ITERATION_MAX_ROUNDS_CAP,
   ITERATION_NAME_MIN_LENGTH,
   parseMaxRounds,
 } from "@/app/lib/utils/evaluationIteration";
-import IterationRunCard from "./IterationRunCard";
 import RunIterationForm from "./RunIterationForm";
+
+const LOOP_STEPS = [
+  {
+    title: "Start a loop from the form",
+    detail: "Pick a config, a dataset and, if you like, a round limit.",
+  },
+  {
+    title: "Each round becomes an evaluation run",
+    detail:
+      "Rounds are saved in the Evaluations tab with a Loop and Round tag, so you can tell them apart from your other runs.",
+  },
+  {
+    title: "Compare the rounds there",
+    detail:
+      "Open any round for its scores and results, or click its Loop tag to see only that loop's rounds.",
+  },
+];
 
 export interface IterationsTabProps {
   leftPanelWidth: number;
@@ -31,16 +47,10 @@ export default function IterationsTab({
 }: IterationsTabProps) {
   const toast = useToast();
   const { isAuthenticated } = useAuth();
-  const {
-    runs,
-    isHydrated,
-    isStarting,
-    isRefreshing,
-    hasPending,
-    startIteration,
-    refresh,
-    removeRun,
-  } = useEvaluationIterations({ apiKey, isAuthenticated });
+  const { isStarting, startIteration } = useEvaluationIterations({
+    apiKey,
+    isAuthenticated,
+  });
 
   const [experimentName, setExperimentName] = useState("");
   const [selectedDatasetId, setSelectedDatasetId] = useState("");
@@ -87,7 +97,6 @@ export default function IterationsTab({
 
     const result = await startIteration({
       dataset_id: parseInt(selectedDatasetId, 10),
-      dataset_name: selectedDataset?.dataset_name ?? null,
       experiment_name: name,
       config_id: selectedConfigId,
       config_version: selectedConfigVersion,
@@ -104,7 +113,9 @@ export default function IterationsTab({
     setSelectedConfigVersion(0);
     setMaxRounds("");
     setIsFormModalOpen(false);
-    toast.success("Iteration loop started");
+    toast.success(
+      "Iteration loop started. Follow its rounds in the Evaluations tab.",
+    );
   };
 
   const formProps = {
@@ -142,60 +153,58 @@ export default function IterationsTab({
       <div className="flex-1 flex flex-col overflow-hidden bg-bg-secondary">
         <div className="flex-1 overflow-auto p-4">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-semibold text-text-primary">
-                Iteration Loops
-              </h2>
-              <p className="text-xs mt-0.5 text-text-secondary">
-                Loops started from this browser. A loop reports once, when it
-                stops.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => void refresh()}
-                disabled={isRefreshing || !hasPending}
-                className="p-1.5 rounded text-text-secondary cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-                aria-label="Check for finished loops"
-              >
-                <RefreshIcon
-                  className={`w-4 h-4 -scale-x-100 ${isRefreshing ? "animate-spin" : ""}`}
-                />
-              </button>
+            <h2 className="text-base font-semibold text-text-primary">
+              Iteration Loops
+            </h2>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setIsFormModalOpen(true)}
+              className="lg:hidden"
+            >
+              <PlusIcon className="w-4 h-4" />
+              New
+            </Button>
+          </div>
+
+          <div className="rounded-xl border border-accent-subtle/60 bg-accent-primary/5 shadow-sm p-6 sm:p-8">
+            <h3 className="text-sm font-semibold text-text-primary">
+              Loops run in the background, round by round
+            </h3>
+            <p className="text-xs mt-1 text-text-secondary">
+              A loop evaluates your config, improves its prompt, and evaluates
+              again until the score stops improving or the round limit is
+              reached.
+            </p>
+
+            <ol className="mt-5 space-y-3">
+              {LOOP_STEPS.map((step, index) => (
+                <li key={step.title} className="flex items-start gap-3">
+                  <span className="flex items-center justify-center shrink-0 w-6 h-6 rounded-full bg-accent-primary text-white text-xs font-semibold">
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-text-primary">
+                      {step.title}
+                    </p>
+                    <p className="text-xs mt-0.5 text-text-secondary">
+                      {step.detail}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+
+            <div className="mt-6">
               <Button
                 variant="primary"
                 size="sm"
-                onClick={() => setIsFormModalOpen(true)}
-                className="lg:hidden"
+                onClick={() => setActiveTab("evaluations")}
               >
-                <PlusIcon className="w-4 h-4" />
-                New
+                View rounds in Evaluations
               </Button>
             </div>
           </div>
-
-          {isHydrated && runs.length === 0 ? (
-            <div className="rounded-lg bg-bg-primary shadow-sm p-16 text-center">
-              <ClipboardIcon className="w-12 h-12 mx-auto mb-3 text-border" />
-              <p className="text-sm font-medium mb-1 text-text-primary">
-                No iteration loops yet
-              </p>
-              <p className="text-xs text-text-secondary">
-                Pick a config and a dataset, then run a loop to improve the
-                prompt automatically.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {runs.map((run) => (
-                <IterationRunCard
-                  key={run.watch_token}
-                  run={run}
-                  onRemove={removeRun}
-                />
-              ))}
-            </div>
-          )}
         </div>
       </div>
 

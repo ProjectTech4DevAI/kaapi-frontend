@@ -1,6 +1,5 @@
 export type Tab = "datasets" | "evaluations";
 
-/** Tabs of the text evaluation page, which adds the iteration loop view. */
 export type TextEvalTab = Tab | "iterations";
 
 export interface TraceScore {
@@ -8,7 +7,6 @@ export interface TraceScore {
   value: number | string;
   data_type: "NUMERIC" | "CATEGORICAL";
   comment?: string;
-  /** Judge model's explanation for the score (v2 judge metrics, e.g. Adherence to Ground Truth/Prompt/Knowledge Base, 0-5 scale). */
   reasoning?: string;
 }
 
@@ -79,7 +77,6 @@ export interface OverallScore {
   overall_score: number;
   verdict: string;
   breakdown: ScoreBreakdownItem[];
-  /** LLM-written run summary; null when the backend could not generate one. */
   ai_summary?: string | null;
 }
 
@@ -109,7 +106,6 @@ export interface LegacyScoreObject {
 
 export interface BasicScoreObject {
   summary_scores: SummaryScore[];
-  /** The list endpoint returns the summary without traces but keeps the rollup. */
   overall?: OverallScore | null;
 }
 
@@ -151,7 +147,6 @@ export interface EvalCost {
   total_cost_usd: number;
 }
 
-/** Average model-call latency for one stage of a fast run. */
 export interface EvalLatencyEntry {
   avg_latency_ms: number;
 }
@@ -193,7 +188,6 @@ export interface EvalJob {
   organization_id: number;
   project_id: number;
   cost?: EvalCost | null;
-  /** Fast runs only; null for batch runs. */
   latency?: EvalLatency | null;
   inserted_at: string;
   updated_at: string;

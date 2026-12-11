@@ -10,7 +10,6 @@ const STROKE = 8;
 const RADIUS = (SIZE - STROKE) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-/** Circular gauge showing a score out of `max`. */
 export default function OverallScoreRing({
   score,
   max = 5,

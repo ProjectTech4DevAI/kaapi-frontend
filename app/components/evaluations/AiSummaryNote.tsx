@@ -8,7 +8,6 @@ interface AiSummaryNoteProps {
   defaultExpanded?: boolean;
 }
 
-/** AI-written run summary. Collapsed it shows a two-line preview. */
 export default function AiSummaryNote({
   summary,
   defaultExpanded = false,

@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { apiFetch } from "@/app/lib/apiClient";
 import { Dataset } from "@/app/lib/types/dataset";
 import { AssistantConfig, EvalJob, Tab } from "@/app/lib/types/evaluation";
+import type { IterationLoopFilter } from "@/app/lib/types/evaluationIteration";
 import { useAuth } from "@/app/lib/context/AuthContext";
 import { Modal } from "@/app/components/ui";
 import EvalRunsList from "./EvalRunsList";
@@ -56,6 +57,9 @@ export default function EvaluationsTab({
   >(new Map());
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
+  const [loopFilter, setLoopFilter] = useState<IterationLoopFilter | null>(
+    null,
+  );
 
   const selectedDataset = storedDatasets.find(
     (d) => d.dataset_id.toString() === selectedDatasetId,
@@ -169,6 +173,9 @@ export default function EvaluationsTab({
         onStatusFilterChange={setStatusFilter}
         onRefresh={fetchEvaluations}
         onCreateNew={() => setIsFormModalOpen(true)}
+        loopFilter={loopFilter}
+        onLoopSelect={setLoopFilter}
+        onClearLoopFilter={() => setLoopFilter(null)}
       />
 
       <div

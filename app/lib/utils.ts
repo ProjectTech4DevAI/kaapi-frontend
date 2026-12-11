@@ -304,7 +304,6 @@ export const sanitizeCSVCell = (
   return `"${sanitized}"`;
 };
 
-// v2 judge metrics score 0-5 (integers) instead of the legacy 0-1 cosine/correctness scale.
 const FIVE_POINT_SCORE_NAMES = new Set([
   "adherence to ground truth",
   "adherence to prompt",

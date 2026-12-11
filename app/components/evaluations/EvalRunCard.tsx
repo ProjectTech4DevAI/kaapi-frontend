@@ -6,6 +6,11 @@ import type { EvalJob, AssistantConfig } from "@/app/lib/types/evaluation";
 import { getOverallScore, getScoreObject } from "@/app/lib/utils/evaluation";
 import { getStatusColor } from "@/app/components/utils";
 import { timeAgo, formatCostUSD } from "@/app/lib/utils";
+import {
+  iterationLoopFilter,
+  parseIterationRoundRunName,
+} from "@/app/lib/utils/evaluationIteration";
+import type { IterationLoopFilter } from "@/app/lib/types/evaluationIteration";
 import { Button, ConfigModal, InfoTooltip } from "@/app/components/ui";
 import {
   RunModeBadge,
@@ -17,11 +22,13 @@ import { CostIcon, DatabaseIcon } from "@/app/components/icons/evaluations";
 export interface EvalRunCardProps {
   job: EvalJob;
   assistantConfig?: AssistantConfig;
+  onLoopSelect?: (filter: IterationLoopFilter) => void;
 }
 
 export default function EvalRunCard({
   job,
   assistantConfig,
+  onLoopSelect,
 }: EvalRunCardProps) {
   const router = useRouter();
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
@@ -31,6 +38,7 @@ export default function EvalRunCard({
   const overall = isCompleted ? getOverallScore(scoreObj) : null;
   const statusColor = getStatusColor(job.status || "");
   const isJudgeRun = job.is_judge_run;
+  const loopRound = parseIterationRoundRunName(job.run_name);
 
   return (
     <div
@@ -44,6 +52,25 @@ export default function EvalRunCard({
                 {job.run_name}
               </span>
               <RunModeBadge runMode={job.run_mode} />
+              {loopRound && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onLoopSelect?.(
+                      iterationLoopFilter(
+                        loopRound.experimentName,
+                        loopRound.iterationRunId,
+                      ),
+                    )
+                  }
+                  disabled={!onLoopSelect}
+                  className="inline-flex items-center shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-accent-primary/10 text-accent-primary enabled:cursor-pointer enabled:hover:bg-accent-primary/20 transition-colors"
+                  title="Round of an iteration loop. Click to show only this loop's rounds."
+                >
+                  Loop #{loopRound.iterationRunId} · Round{" "}
+                  {loopRound.roundNumber}
+                </button>
+              )}
             </div>
             {job.inserted_at && (
               <div className="text-xs mt-0.5 text-text-secondary">

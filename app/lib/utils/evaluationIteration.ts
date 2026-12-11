@@ -1,51 +1,40 @@
-import { STORAGE_KEYS } from "@/app/lib/constants";
-import type { TrackedIterationRun } from "@/app/lib/types/evaluationIteration";
+import type {
+  IterationLoopFilter,
+  IterationRoundRef,
+} from "@/app/lib/types/evaluationIteration";
 
 /** Mirror the backend's EVAL_ITERATION_MAX_ROUNDS_DEFAULT / _HARD_CAP. */
 export const ITERATION_DEFAULT_MAX_ROUNDS = 10;
 export const ITERATION_MAX_ROUNDS_CAP = 25;
 export const ITERATION_NAME_MIN_LENGTH = 3;
 
-export const MAX_WATCH_TOKENS_PER_REQUEST = 50;
-const MAX_TRACKED_RUNS = 50;
+const ITERATION_ROUND_NAME_REGEX = /^(.*)-iter(\d+)-r(\d+)$/;
 
-const WATCH_TOKEN_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export function isWatchToken(value: unknown): value is string {
-  return typeof value === "string" && WATCH_TOKEN_REGEX.test(value);
+/** Reads the loop and round back out of a per-round eval run name. */
+export function parseIterationRoundRunName(
+  runName: string | null | undefined,
+): IterationRoundRef | null {
+  const match = runName?.match(ITERATION_ROUND_NAME_REGEX);
+  if (!match) return null;
+  return {
+    experimentName: match[1],
+    iterationRunId: parseInt(match[2], 10),
+    roundNumber: parseInt(match[3], 10),
+  };
 }
 
-export const STOP_REASON_INFO: Record<
-  string,
-  { label: string; description: string }
-> = {
-  ceiling_reached: {
-    label: "Score plateaued",
-    description:
-      "The stop score stopped improving across consecutive rounds, so the loop ended early.",
-  },
-  max_rounds_reached: {
-    label: "Max rounds reached",
-    description: "The loop used every round it was allowed.",
-  },
-  round_failed: {
-    label: "Round failed",
-    description:
-      "A round did not produce a usable score, so the loop stopped there.",
-  },
-};
-
-export function getStopReasonInfo(stopReason: string | null | undefined): {
-  label: string;
-  description: string;
-} | null {
-  if (!stopReason) return null;
-  return STOP_REASON_INFO[stopReason] ?? { label: stopReason, description: "" };
+export function iterationLoopFilter(
+  experimentName: string,
+  iterationRunId: number,
+): IterationLoopFilter {
+  return {
+    prefix: iterationRoundRunName(experimentName, iterationRunId, ""),
+    label: `${experimentName} · Loop #${iterationRunId}`,
+  };
 }
 
 /** Each round's eval run is created by the backend under this name. */
-export function iterationRoundRunName(
+function iterationRoundRunName(
   experimentName: string,
   iterationRunId: number,
   roundNumber: number | string,
@@ -69,10 +58,6 @@ export function parseMaxRounds(raw: string): {
   return { valid: true, value };
 }
 
-export function isIterationPending(run: TrackedIterationRun): boolean {
-  return !run.report || run.report.status === "processing";
-}
-
 export function iterationStartError(code: string): string {
   if (code.includes("invalid_callback_url")) {
     return "Frontend callback URL is invalid. Set NEXT_PUBLIC_APP_URL to a public HTTPS host.";
@@ -90,32 +75,4 @@ export function iterationStartError(code: string): string {
     return "This dataset is too large for evaluation (limit is 500 items). Pick a smaller dataset.";
   }
   return code || "Failed to start iteration loop";
-}
-
-export function loadTrackedIterationRuns(): TrackedIterationRun[] {
-  try {
-    const parsed: unknown = JSON.parse(
-      localStorage.getItem(STORAGE_KEYS.EVAL_ITERATIONS) || "[]",
-    );
-    if (!Array.isArray(parsed)) return [];
-    return (parsed as TrackedIterationRun[]).filter(
-      (run) =>
-        run &&
-        typeof run.iteration_run_id === "number" &&
-        isWatchToken(run.watch_token),
-    );
-  } catch {
-    return [];
-  }
-}
-
-export function saveTrackedIterationRuns(runs: TrackedIterationRun[]): void {
-  try {
-    localStorage.setItem(
-      STORAGE_KEYS.EVAL_ITERATIONS,
-      JSON.stringify(runs.slice(0, MAX_TRACKED_RUNS)),
-    );
-  } catch {
-    // storage unavailable or full; the list just won't survive a reload
-  }
 }

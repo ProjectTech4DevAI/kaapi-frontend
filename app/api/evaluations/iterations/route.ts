@@ -1,30 +1,15 @@
-import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { apiClient } from "@/app/lib/apiClient";
 import { buildWebhookCallbackUrl } from "@/app/lib/webhookCallback";
-import type {
-  EvaluationIterationCreatePayload,
-  EvaluationIterationRunImmediatePublic,
-} from "@/app/lib/types/evaluationIteration";
+import type { EvaluationIterationCreatePayload } from "@/app/lib/types/evaluationIteration";
 
-/**
- * POST /api/evaluations/iterations
- * Starts a self-driving eval -> improve-prompt -> eval loop. The backend
- * answers 202 immediately and delivers the round-by-round report to our
- * webhook once the loop stops.
- *
- * A fresh watch token is baked into the callback URL and returned to the
- * caller, so only the browser that started the loop can read its report.
- */
 export async function POST(request: NextRequest) {
   try {
     const body = (await request.json()) as EvaluationIterationCreatePayload;
-    const watchToken = randomUUID();
-
-    const callbackUrl = `${buildWebhookCallbackUrl(
+    const callbackUrl = buildWebhookCallbackUrl(
       request,
       "/api/webhooks/evaluation-iteration",
-    )}&watch_token=${watchToken}`;
+    );
 
     const payload: Record<string, unknown> = {
       dataset_id: body.dataset_id,
@@ -45,22 +30,6 @@ export async function POST(request: NextRequest) {
         body: JSON.stringify(payload),
       },
     );
-
-    if (status === 202 && data && typeof data === "object") {
-      const envelope = data as {
-        success?: boolean;
-        data?: EvaluationIterationRunImmediatePublic;
-      };
-      if (envelope.data?.iteration_run_id !== undefined) {
-        return NextResponse.json(
-          {
-            ...envelope,
-            data: { ...envelope.data, watch_token: watchToken },
-          },
-          { status },
-        );
-      }
-    }
 
     return NextResponse.json(data ?? { error: "Backend error" }, { status });
   } catch (error: unknown) {

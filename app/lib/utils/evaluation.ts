@@ -77,7 +77,6 @@ export function isGroupedFormat(
 export function getOverallScore(
   score: ScoreObject | null | undefined,
 ): OverallScore | null {
-  // Traces are not required: the list endpoint returns summary + overall only.
   if (!hasSummaryScores(score)) return null;
   return score.overall ?? null;
 }
@@ -85,63 +84,10 @@ export function getOverallScore(
 export function getAiSummary(
   score: ScoreObject | null | undefined,
 ): string | null {
-  // The backend nests the summary under `overall`; the top-level field is the
-  // older location.
   const nested = getOverallScore(score)?.ai_summary;
   if (nested) return nested;
   if (!score || !isNewScoreObjectV2(score)) return null;
   return score.ai_summary ?? null;
-}
-
-type VerdictTone = "success" | "warning" | "error" | "default";
-
-const VERDICT_TONE_MAP: Record<string, VerdictTone> = {
-  pass: "success",
-  passed: "success",
-  excellent: "success",
-  good: "success",
-  "needs refinement": "warning",
-  "needs improvement": "error",
-  warning: "warning",
-  moderate: "warning",
-  fail: "error",
-  failed: "error",
-  poor: "error",
-  critical: "error",
-};
-
-export function getVerdictColor(verdict: string): {
-  bg: string;
-  border: string;
-  text: string;
-} {
-  const tone = VERDICT_TONE_MAP[verdict.toLowerCase()] ?? "default";
-  switch (tone) {
-    case "success":
-      return {
-        bg: "bg-status-success-bg",
-        border: "border-status-success-border",
-        text: "text-status-success-text",
-      };
-    case "warning":
-      return {
-        bg: "bg-status-warning-bg",
-        border: "border-status-warning-border",
-        text: "text-status-warning-text",
-      };
-    case "error":
-      return {
-        bg: "bg-status-error-bg",
-        border: "border-status-error-border",
-        text: "text-status-error-text",
-      };
-    default:
-      return {
-        bg: "bg-status-default-bg",
-        border: "border-status-default-border",
-        text: "text-status-default-text",
-      };
-  }
 }
 
 export function normalizeToIndividualScores(

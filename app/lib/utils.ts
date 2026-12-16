@@ -22,6 +22,11 @@ import {
 } from "@/app/lib/modelSchema";
 import { STORAGE_KEYS } from "@/app/lib/constants";
 import { TraceScore } from "@/app/lib/types/evaluation";
+import {
+  getVerdictBand,
+  isFivePointScore,
+  type VerdictBand,
+} from "@/app/lib/utils/evaluation";
 
 export function timeAgo(dateStr: string): string {
   const date =
@@ -304,45 +309,58 @@ export const sanitizeCSVCell = (
   return `"${sanitized}"`;
 };
 
+const SCORE_TONES = {
+  good: { color: "#15803d", bg: "#dcfce7" },
+  warn: { color: "#92400e", bg: "#fef3c7" },
+  bad: { color: "#dc2626", bg: "#fee2e2" },
+  neutral: { color: "#171717", bg: "#fafafa" },
+} as const;
+
+type ScoreTone = keyof typeof SCORE_TONES;
+
+const CATEGORICAL_TONES: Record<string, ScoreTone> = {
+  CORRECT: "good",
+  PARTIAL: "warn",
+  INCORRECT: "bad",
+};
+
+const VERDICT_TONES: Record<VerdictBand, ScoreTone> = {
+  good: "good",
+  needs_refinement: "warn",
+  needs_improvement: "bad",
+};
+
+const formatCategoricalScore = (value: number | string) => {
+  const catValue = String(value);
+  return {
+    value: catValue,
+    ...SCORE_TONES[CATEGORICAL_TONES[catValue] ?? "neutral"],
+  };
+};
+
+const formatFivePointScore = (numValue: number) => {
+  const band = getVerdictBand(numValue, "NUMERIC") ?? "needs_improvement";
+  return { value: String(numValue), ...SCORE_TONES[VERDICT_TONES[band]] };
+};
+
+const formatUnitScaleScore = (numValue: number) => {
+  const tone: ScoreTone =
+    numValue >= 0.7 ? "good" : numValue >= 0.5 ? "warn" : "bad";
+  return { value: numValue.toFixed(2), ...SCORE_TONES[tone] };
+};
+
 export const formatScoreValue = (score: TraceScore | undefined) => {
   if (!score) return { value: "N/A", color: "#737373", bg: "transparent" };
 
   if (score.data_type === "CATEGORICAL") {
-    const catValue = String(score.value);
-    let color = "#171717";
-    let bg = "#fafafa";
-
-    if (catValue === "CORRECT") {
-      color = "#15803d";
-      bg = "#dcfce7";
-    } else if (catValue === "PARTIAL") {
-      color = "#92400e";
-      bg = "#fef3c7";
-    } else if (catValue === "INCORRECT") {
-      color = "#dc2626";
-      bg = "#fee2e2";
-    }
-
-    return { value: catValue, color, bg };
+    return formatCategoricalScore(score.value);
   }
 
   const numValue = Number(score.value);
-  const formattedValue = numValue.toFixed(2);
-  let color = "#171717";
-  let bg = "transparent";
 
-  if (numValue >= 0.7) {
-    color = "#15803d";
-    bg = "#dcfce7";
-  } else if (numValue >= 0.5) {
-    color = "#92400e";
-    bg = "#fef3c7";
-  } else {
-    color = "#dc2626";
-    bg = "#fee2e2";
-  }
-
-  return { value: formattedValue, color, bg };
+  return isFivePointScore(score.name)
+    ? formatFivePointScore(numValue)
+    : formatUnitScaleScore(numValue);
 };
 
 export const getScoreByName = (
@@ -352,6 +370,14 @@ export const getScoreByName = (
   if (!scores || !Array.isArray(scores)) return undefined;
   return scores.find((s) => s?.name === name);
 };
+
+/**
+ * Returns the judge's explanation for a score, preferring the v2 `reasoning`
+ * field over the legacy `comment` field.
+ */
+export const getScoreNote = (
+  score: TraceScore | undefined,
+): string | undefined => score?.reasoning || score?.comment;
 
 /**
  * Formats a USD cost value for display

@@ -1,9 +1,15 @@
 "use client";
 
-import { ClipboardIcon, PlusIcon, RefreshIcon } from "@/app/components/icons";
+import {
+  ClipboardIcon,
+  CloseIcon,
+  PlusIcon,
+  RefreshIcon,
+} from "@/app/components/icons";
 import { Button, Select } from "@/app/components/ui";
 import { RunsListSkeleton } from "@/app/components";
 import { EvalJob, AssistantConfig } from "@/app/lib/types/evaluation";
+import type { IterationLoopFilter } from "@/app/lib/types/evaluationIteration";
 import EvalRunCard from "./EvalRunCard";
 
 interface EvalRunsListProps {
@@ -15,6 +21,9 @@ interface EvalRunsListProps {
   onStatusFilterChange: (filter: string) => void;
   onRefresh: () => void;
   onCreateNew?: () => void;
+  loopFilter?: IterationLoopFilter | null;
+  onLoopSelect?: (filter: IterationLoopFilter) => void;
+  onClearLoopFilter?: () => void;
 }
 
 export default function EvalRunsList({
@@ -26,11 +35,17 @@ export default function EvalRunsList({
   onStatusFilterChange,
   onRefresh,
   onCreateNew,
+  loopFilter,
+  onLoopSelect,
+  onClearLoopFilter,
 }: EvalRunsListProps) {
+  const loopJobs = loopFilter
+    ? evalJobs.filter((job) => job.run_name?.startsWith(loopFilter.prefix))
+    : evalJobs;
   const filteredJobs =
     statusFilter === "all"
-      ? evalJobs
-      : evalJobs.filter((job) => job.status.toLowerCase() === statusFilter);
+      ? loopJobs
+      : loopJobs.filter((job) => job.status.toLowerCase() === statusFilter);
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden bg-bg-secondary">
@@ -75,6 +90,23 @@ export default function EvalRunsList({
           </div>
         </div>
 
+        {loopFilter && (
+          <div className="mb-3 flex items-center justify-between gap-3 rounded-lg px-3 py-2 bg-accent-primary/5 border border-accent-subtle/60">
+            <p className="text-xs text-text-primary min-w-0 truncate">
+              Showing rounds of iteration loop{" "}
+              <span className="font-semibold">{loopFilter.label}</span>
+            </p>
+            <button
+              type="button"
+              onClick={onClearLoopFilter}
+              className="inline-flex items-center gap-1 shrink-0 text-xs font-medium text-accent-primary cursor-pointer"
+            >
+              <CloseIcon className="w-3.5 h-3.5" />
+              Show all runs
+            </button>
+          </div>
+        )}
+
         <div className="rounded-lg overflow-visible bg-bg-primary shadow-sm">
           {isLoading && evalJobs.length === 0 && <RunsListSkeleton />}
 
@@ -106,6 +138,7 @@ export default function EvalRunsList({
                   <EvalRunCard
                     key={job.id}
                     job={job}
+                    onLoopSelect={onLoopSelect}
                     assistantConfig={
                       job.assistant_id
                         ? assistantConfigs.get(job.assistant_id)
@@ -117,10 +150,14 @@ export default function EvalRunsList({
             ) : (
               <div className="p-16 text-center">
                 <p className="text-sm font-medium mb-1 text-text-primary">
-                  No {statusFilter} runs
+                  {loopFilter && statusFilter === "all"
+                    ? "No rounds yet"
+                    : `No ${statusFilter} runs`}
                 </p>
                 <p className="text-xs text-text-secondary">
-                  No evaluation runs with status &quot;{statusFilter}&quot;
+                  {loopFilter && statusFilter === "all"
+                    ? "This loop's first round has not been created yet. Refresh in a moment."
+                    : `No evaluation runs with status "${statusFilter}"`}
                 </p>
               </div>
             ))}

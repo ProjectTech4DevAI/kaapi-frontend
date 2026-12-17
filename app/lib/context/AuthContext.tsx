@@ -22,6 +22,7 @@ import {
   STORAGE_KEYS,
 } from "@/app/lib/constants";
 import { useChatStore } from "@/app/lib/store/chat";
+import { clearCache } from "@/app/lib/utils/cacheStore";
 import { clearAllStorage, readClientCookie } from "@/app/lib/utils";
 export type { User, GoogleProfile, Session } from "@/app/lib/types/auth";
 
@@ -144,6 +145,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setSession(null);
     setCurrentUser(null);
     clearAllStorage();
+    clearCache();
     useChatStore.getState().reset();
     setApiKeys([]);
     window.dispatchEvent(new Event("kaapi-auth-changed"));

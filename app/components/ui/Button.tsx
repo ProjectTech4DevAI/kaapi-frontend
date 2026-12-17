@@ -1,7 +1,13 @@
 import { ButtonHTMLAttributes, ReactNode } from "react";
 
-type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger";
-type ButtonSize = "sm" | "md" | "lg" | "icon";
+type ButtonVariant =
+  | "primary"
+  | "secondary"
+  | "outline"
+  | "ghost"
+  | "danger"
+  | "link";
+type ButtonSize = "sm" | "md" | "lg" | "icon" | "inline";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -34,6 +40,10 @@ const variantStyles: Record<ButtonVariant, { base: string; disabled: string }> =
       base: "bg-red-600 text-white hover:bg-red-700",
       disabled: "bg-neutral-200 text-text-secondary cursor-not-allowed",
     },
+    link: {
+      base: "bg-transparent text-accent-primary hover:underline",
+      disabled: "bg-transparent text-accent-primary opacity-50",
+    },
   };
 
 const sizeStyles: Record<ButtonSize, string> = {
@@ -41,6 +51,7 @@ const sizeStyles: Record<ButtonSize, string> = {
   md: "px-4 py-2",
   lg: "px-5 py-2.5",
   icon: "p-1.5",
+  inline: "h-6 p-0",
 };
 
 export default function Button({

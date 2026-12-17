@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 import { PlusIcon, SearchIcon } from "@/app/components/icons";
-import { Button } from "@/app/components/ui";
+import { Button, SortSelect } from "@/app/components/ui";
+import { HOME_SORT_OPTIONS } from "@/app/lib/assessment/constants";
 import AssessorRow from "./AssessorRow";
 import DeleteAssessorDialog from "./DeleteAssessorDialog";
 import type {
   AssessorsPanelProps,
   DeleteTarget,
 } from "@/app/lib/types/assessment";
-import SortControl from "./SortControl";
 import HomePanel from "./HomePanel";
 
 export default function AssessorsPanel({
@@ -44,8 +44,9 @@ export default function AssessorsPanel({
               className="h-9 w-full rounded-lg border border-border bg-bg-primary py-1.5 pr-3 pl-8 text-[13px] text-text-primary transition-colors placeholder:text-neutral-400 focus:border-accent-primary focus:outline-none"
             />
           </div>
-          <SortControl
-            list="assessors"
+          <SortSelect
+            ariaLabel="Sort assessors by"
+            options={HOME_SORT_OPTIONS}
             value={home.assessorSort}
             onChange={home.setAssessorSort}
           />

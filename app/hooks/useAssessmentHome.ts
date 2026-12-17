@@ -133,7 +133,7 @@ export function useAssessmentHome(
   const assessorSlice = useMemo(() => {
     const query = assessorSearch.trim().toLowerCase();
     const matches = assessors.filter((item) =>
-      item.name.toLowerCase().startsWith(query),
+      item.name.toLowerCase().includes(query),
     );
     return paginate(
       sortHomeItems(matches, assessorSort),

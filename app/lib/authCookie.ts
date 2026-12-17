@@ -1,4 +1,4 @@
-import type { NextResponse } from "next/server";
+import type { NextRequest, NextResponse } from "next/server";
 import { AUTH_COOKIE_MAX_AGE, COOKIE_KEYS } from "@/app/lib/constants";
 import type { ApiKeyMeta } from "@/app/lib/types/credentials";
 import type { UserLike } from "@/app/lib/types/auth";
@@ -98,4 +98,14 @@ function extractUser(body: unknown): UserLike | null {
   if ("is_superuser" in outer) return outer as UserLike;
 
   return null;
+}
+
+/** Signed in by API key or by a user session (Google, magic link). */
+export function hasSessionCookie(request: NextRequest): boolean {
+  const role = request.cookies.get(COOKIE_KEYS.ROLE)?.value;
+  return (
+    !!request.cookies.get(COOKIE_KEYS.API_KEY)?.value ||
+    role === "superuser" ||
+    role === "user"
+  );
 }

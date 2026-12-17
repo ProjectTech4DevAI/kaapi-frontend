@@ -24,7 +24,10 @@ export interface PipelineConfig {
 }
 
 export type StageProgressStatus =
-  "completed" | "processing" | "pending" | "failed";
+  | "completed"
+  | "processing"
+  | "pending"
+  | "failed";
 
 export interface StageProgress {
   stage: string;
@@ -184,7 +187,11 @@ export interface UseAssessmentHomeDataResult {
 }
 
 export type HomeSort =
-  "newest" | "oldest" | "updated" | "name-asc" | "name-desc";
+  | "newest"
+  | "oldest"
+  | "updated"
+  | "name-asc"
+  | "name-desc";
 
 export interface UseAssessmentHomeResult {
   assessorSort: HomeSort;

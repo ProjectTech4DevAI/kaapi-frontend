@@ -43,7 +43,11 @@ export interface UseAssessmentFeatureGuardResult {
 export type AssessmentMethodValue = "BATCH" | "RUN" | "RESPONSE";
 
 export type AssessmentStatusValue =
-  "PENDING" | "PROCESSING" | "COMPLETED" | "COMPLETED_WITH_ERRORS" | "FAILED";
+  | "PENDING"
+  | "PROCESSING"
+  | "COMPLETED"
+  | "COMPLETED_WITH_ERRORS"
+  | "FAILED";
 
 export interface AssessmentConfigRef {
   id: string;
@@ -81,7 +85,8 @@ export interface ProviderLine {
 }
 
 export type BatchAssessmentCell =
-  { value: Record<string, unknown> | string } | { error: string };
+  | { value: Record<string, unknown> | string }
+  | { error: string };
 
 export interface BatchErrorRecords {
   rowErrors: Map<number, string>;
@@ -171,7 +176,12 @@ export interface ColumnMapping {
 }
 
 export type SchemaPropertyType =
-  "string" | "number" | "integer" | "boolean" | "object" | "enum";
+  | "string"
+  | "number"
+  | "integer"
+  | "boolean"
+  | "object"
+  | "enum";
 
 export interface SchemaProperty {
   id: string;

@@ -1,11 +1,11 @@
 import "server-only";
 
 import { NextRequest, NextResponse } from "next/server";
+import { getRequestApiKey } from "@/app/lib/apiClient";
 
 // Streams a signed run file for browsers the bucket's CORS policy blocks.
-// The host allowlist keeps this from becoming an open proxy.
-const ALLOWED_SUFFIXES = [".amazonaws.com"];
-
+// Only signed-in callers and the exact bucket hosts in ASSESSMENT_FILE_HOSTS
+// are allowed, so this never becomes an open proxy.
 function allowedHosts(): string[] {
   return (process.env.ASSESSMENT_FILE_HOSTS ?? "")
     .split(",")
@@ -14,15 +14,27 @@ function allowedHosts(): string[] {
 }
 
 function isAllowed(target: URL): boolean {
-  if (target.protocol !== "https:") return false;
-  const host = target.hostname.toLowerCase();
   return (
-    ALLOWED_SUFFIXES.some((suffix) => host.endsWith(suffix)) ||
-    allowedHosts().includes(host)
+    target.protocol === "https:" &&
+    allowedHosts().includes(target.hostname.toLowerCase())
   );
 }
 
+// The body is only read as text; a fixed type keeps upstream HTML or script
+// from ever rendering on this origin.
+const SAFE_HEADERS = {
+  "Content-Type": "text/plain; charset=utf-8",
+  "X-Content-Type-Options": "nosniff",
+  "Content-Disposition": "attachment",
+  "Content-Security-Policy": "sandbox",
+  "Cache-Control": "private, no-store",
+};
+
 export async function GET(request: NextRequest) {
+  if (!getRequestApiKey(request)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const raw = request.nextUrl.searchParams.get("url");
   let target: URL;
   try {
@@ -38,11 +50,7 @@ export async function GET(request: NextRequest) {
     const upstream = await fetch(target, { redirect: "error" });
     return new Response(upstream.body, {
       status: upstream.status,
-      headers: {
-        "Content-Type":
-          upstream.headers.get("content-type") ?? "application/octet-stream",
-        "Cache-Control": "private, no-store",
-      },
+      headers: SAFE_HEADERS,
     });
   } catch (error: unknown) {
     console.error("Assessment file proxy error:", error);

@@ -18,13 +18,13 @@ const FIELD_OPTIONS_HEIGHT_PX = 360;
 const CARET_LINE_OFFSET_PX = 34;
 const LONG_FIELD_NAME_LENGTH = 48;
 
-interface DropdownPlacement {
+type DropdownPlacement = {
   width: number;
   left: number;
   top?: number;
   bottom?: number;
   maxHeight: number;
-}
+};
 
 function viewportPosition(
   anchor: HTMLElement | null,

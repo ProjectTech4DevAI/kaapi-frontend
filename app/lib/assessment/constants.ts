@@ -24,6 +24,7 @@ export const TERMINAL_ASSESSMENT_STATUSES: ReadonlySet<string> = new Set([
   "completed",
   "completed_with_errors",
   "failed",
+  "prefilter_failed",
 ]);
 
 export const RUN_PREVIEW_ROW_LIMIT = 10;

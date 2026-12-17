@@ -4,6 +4,7 @@ import type { SchemaProperty } from "./core";
 import type { AssessorModelSelection, AssessorVersionDetail } from "./assessor";
 
 export type PromptFieldType = "text" | "image" | "pdf" | "video";
+export type AttachmentType = Exclude<PromptFieldType, "text">;
 
 export type PromptZoneId = "instructions" | "submission";
 

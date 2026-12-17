@@ -83,6 +83,8 @@ export interface ProviderLine {
   error: string | null;
 }
 
+export type ProviderOutcome = Pick<ProviderLine, "text" | "error">;
+
 export type BatchAssessmentCell =
   | { value: Record<string, unknown> | string }
   | { error: string };

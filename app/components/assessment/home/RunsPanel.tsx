@@ -1,10 +1,10 @@
 "use client";
 
-import { Button, Select } from "@/app/components/ui";
+import { Button, Select, SortSelect } from "@/app/components/ui";
 import { PlusIcon } from "@/app/components/icons";
 import RunRow from "./RunRow";
-import SortControl from "./SortControl";
 import HomePanel from "./HomePanel";
+import { HOME_SORT_OPTIONS } from "@/app/lib/assessment/constants";
 import type { RunsPanelProps } from "@/app/lib/types/assessment";
 
 export default function RunsPanel({ home, onNewRun }: RunsPanelProps) {
@@ -28,8 +28,9 @@ export default function RunsPanel({ home, onNewRun }: RunsPanelProps) {
             onChange={(event) => home.setRunStatus(event.target.value)}
             className="h-9 min-w-0 flex-1 rounded-lg! text-[13px]!"
           />
-          <SortControl
-            list="runs"
+          <SortSelect
+            ariaLabel="Sort runs by"
+            options={HOME_SORT_OPTIONS}
             value={home.runSort}
             onChange={home.setRunSort}
           />

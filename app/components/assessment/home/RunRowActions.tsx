@@ -5,6 +5,7 @@ import {
   DownloadIcon,
   RefreshIcon,
 } from "@/app/components/icons";
+import { Button } from "@/app/components/ui";
 import { useAssessmentData } from "@/app/hooks";
 import { useRetryRun } from "@/app/hooks/useRetryRun";
 import { useRunDownload } from "@/app/hooks/useRunDownload";
@@ -19,8 +20,9 @@ import type {
   RunRowActionsProps,
 } from "@/app/lib/types/assessment";
 
-const ACTION_CLASSES =
-  "inline-flex h-6 cursor-pointer items-center gap-1 rounded text-xs font-medium text-accent-primary hover:underline disabled:cursor-not-allowed disabled:opacity-50";
+const BUTTON_CLASSES = "gap-1! rounded! text-xs!";
+const LINK_CLASSES =
+  "inline-flex h-6 items-center gap-1 rounded text-xs font-medium text-accent-primary hover:underline";
 
 function runTitle(row: HomeRunRow): string {
   const version = row.version === null ? "" : ` v${row.version}`;
@@ -53,30 +55,34 @@ export default function RunRowActions({ row, onRetried }: RunRowActionsProps) {
   return (
     <div className="flex items-center gap-4">
       {isRetryableStatus(row.assessment.status) && (
-        <button
+        <Button
           type="button"
+          variant="link"
+          size="inline"
           onClick={() => void retry()}
           disabled={isRetrying}
           title="Run again with the same submission set and version"
-          className={ACTION_CLASSES}
+          className={BUTTON_CLASSES}
         >
           <RefreshIcon
             className={`size-3 ${isRetrying ? "animate-spin" : ""}`}
           />
           {isRetrying ? "Retrying…" : "Retry"}
-        </button>
+        </Button>
       )}
       {isFinished && (
-        <button
+        <Button
           type="button"
+          variant="link"
+          size="inline"
           onClick={() => void download()}
           disabled={isDownloading}
           title="Download every row as CSV, with an error column for failed rows"
-          className={ACTION_CLASSES}
+          className={BUTTON_CLASSES}
         >
           <DownloadIcon className="size-3" />
           {isDownloading ? "Preparing…" : "Download"}
-        </button>
+        </Button>
       )}
       <a
         href={href}
@@ -84,7 +90,7 @@ export default function RunRowActions({ row, onRetried }: RunRowActionsProps) {
         rel="noopener noreferrer"
         onMouseEnter={prefetchInputs}
         onFocus={prefetchInputs}
-        className={ACTION_CLASSES}
+        className={LINK_CLASSES}
       >
         View results <ChevronRightIcon className="size-3.5!" />
       </a>

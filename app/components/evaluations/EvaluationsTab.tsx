@@ -3,16 +3,13 @@
 import { useState, useEffect, useCallback } from "react";
 import { apiFetch } from "@/app/lib/apiClient";
 import { Dataset } from "@/app/lib/types/dataset";
-import {
-  AssistantConfig,
-  EvalJob,
-  RunMode,
-  Tab,
-} from "@/app/lib/types/evaluation";
+import { AssistantConfig, EvalJob, Tab } from "@/app/lib/types/evaluation";
+import type { IterationLoopFilter } from "@/app/lib/types/evaluationIteration";
 import { useAuth } from "@/app/lib/context/AuthContext";
-import { Modal } from "@/app/components/ui";
+import { isRunFormReady } from "@/app/lib/utils/evaluation";
 import EvalRunsList from "./EvalRunsList";
 import RunEvaluationForm from "./RunEvaluationForm";
+import RunFormPanel from "./RunFormPanel";
 
 export interface EvaluationsTabProps {
   leftPanelWidth: number;
@@ -28,8 +25,8 @@ export interface EvaluationsTabProps {
   isEvaluating: boolean;
   handleRunEvaluation: () => Promise<boolean>;
   setActiveTab: (tab: Tab) => void;
-  runMode: RunMode;
-  setRunMode: (mode: RunMode) => void;
+  duplicationFactor: string;
+  setDuplicationFactor: (value: string) => void;
   nameError?: string;
   submitError?: string;
 }
@@ -48,8 +45,8 @@ export default function EvaluationsTab({
   isEvaluating,
   handleRunEvaluation,
   setActiveTab,
-  runMode,
-  setRunMode,
+  duplicationFactor,
+  setDuplicationFactor,
   nameError,
   submitError,
 }: EvaluationsTabProps) {
@@ -61,20 +58,21 @@ export default function EvaluationsTab({
   >(new Map());
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
+  const [loopFilter, setLoopFilter] = useState<IterationLoopFilter | null>(
+    null,
+  );
 
   const selectedDataset = storedDatasets.find(
     (d) => d.dataset_id.toString() === selectedDatasetId,
   );
-  const fastModeMismatch =
-    runMode === "fast" && selectedDataset?.eligible_for_fast === false;
-  const canRun = Boolean(
-    experimentName.trim() &&
-    selectedDatasetId &&
-    selectedConfigId &&
-    selectedConfigVersion &&
-    !isEvaluating &&
-    !fastModeMismatch,
-  );
+  const canRun = isRunFormReady({
+    experimentName,
+    selectedDatasetId,
+    selectedConfigId,
+    selectedConfigVersion,
+    isBusy: isEvaluating,
+    selectedDataset,
+  });
 
   const { isAuthenticated } = useAuth();
 
@@ -158,8 +156,8 @@ export default function EvaluationsTab({
     canRun,
     onRun: handleRun,
     setActiveTab,
-    runMode,
-    setRunMode,
+    duplicationFactor,
+    setDuplicationFactor,
     nameError,
     submitError,
   };
@@ -175,25 +173,19 @@ export default function EvaluationsTab({
         onStatusFilterChange={setStatusFilter}
         onRefresh={fetchEvaluations}
         onCreateNew={() => setIsFormModalOpen(true)}
+        loopFilter={loopFilter}
+        onLoopSelect={setLoopFilter}
+        onClearLoopFilter={() => setLoopFilter(null)}
       />
 
-      <div
-        className="hidden lg:flex shrink-0 border-l flex-col overflow-hidden bg-bg-primary border-border"
-        style={{ width: `${leftPanelWidth}px` }}
-      >
-        <RunEvaluationForm {...formProps} />
-      </div>
-
-      {/* Mobile/tablet — form rendered in a modal */}
-      <Modal
-        open={isFormModalOpen}
-        onClose={() => setIsFormModalOpen(false)}
+      <RunFormPanel
+        width={leftPanelWidth}
         title="Run New Evaluation"
-        maxWidth="max-w-2xl"
-        maxHeight="max-h-[90vh]"
+        isModalOpen={isFormModalOpen}
+        onCloseModal={() => setIsFormModalOpen(false)}
       >
         <RunEvaluationForm {...formProps} />
-      </Modal>
+      </RunFormPanel>
     </div>
   );
 }

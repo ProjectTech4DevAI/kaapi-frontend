@@ -1,17 +1,13 @@
 "use client";
 
 import { Dataset } from "@/app/lib/types/dataset";
-import {
-  Button,
-  Field,
-  InfoTooltip,
-  RadioGroup,
-  Select,
-} from "@/app/components/ui";
-import { CheckCircleIcon, PlayIcon } from "@/app/components/icons";
+import { Field } from "@/app/components/ui";
+import { CheckCircleIcon } from "@/app/components/icons";
 import ConfigSelector from "@/app/components/ConfigSelector";
 import EvalDatasetDescription from "./EvalDatasetDescription";
-import { RunMode, Tab } from "@/app/lib/types/evaluation";
+import EvalDatasetSelect from "./EvalDatasetSelect";
+import RunFormFooter from "./RunFormFooter";
+import { Tab } from "@/app/lib/types/evaluation";
 import { MAX_NAME_LENGTH } from "@/app/lib/constants";
 
 interface RunEvaluationFormProps {
@@ -28,8 +24,8 @@ interface RunEvaluationFormProps {
   canRun: boolean;
   onRun: () => void;
   setActiveTab: (tab: Tab) => void;
-  runMode: RunMode;
-  setRunMode: (mode: RunMode) => void;
+  duplicationFactor: string;
+  setDuplicationFactor: (value: string) => void;
   nameError?: string;
   submitError?: string;
 }
@@ -48,13 +44,11 @@ export default function RunEvaluationForm({
   canRun,
   onRun,
   setActiveTab,
-  runMode,
-  setRunMode,
+  duplicationFactor,
+  setDuplicationFactor,
   nameError,
   submitError,
 }: RunEvaluationFormProps) {
-  const fastEligible = selectedDataset?.eligible_for_fast !== false;
-
   return (
     <div className="flex-1 overflow-auto p-4 space-y-4">
       <div>
@@ -88,35 +82,13 @@ export default function RunEvaluationForm({
         experimentName={experimentName}
       />
 
-      <div className="pt-2">
-        <label className="block text-xs font-medium mb-1.5 text-text-secondary">
-          Select Dataset *
-        </label>
-        {storedDatasets.length === 0 ? (
-          <div className="border rounded-md p-8 text-center border-border">
-            <p className="text-sm text-text-secondary">No datasets available</p>
-            <p className="text-xs mt-1 text-text-secondary">
-              Create a dataset first in the{" "}
-              <button
-                onClick={() => setActiveTab("datasets")}
-                className="underline text-accent-primary cursor-pointer"
-              >
-                Datasets tab
-              </button>
-            </p>
-          </div>
-        ) : (
-          <Select
-            value={selectedDatasetId}
-            onChange={(e) => setSelectedDatasetId(e.target.value)}
-            placeholder="-- Select a dataset --"
-            options={storedDatasets.map((dataset) => ({
-              value: String(dataset.dataset_id),
-              label: `${dataset.dataset_name} (${dataset.total_items} items)`,
-            }))}
-          />
-        )}
-      </div>
+      <EvalDatasetSelect
+        storedDatasets={storedDatasets}
+        selectedDataset={selectedDataset}
+        selectedDatasetId={selectedDatasetId}
+        setSelectedDatasetId={setSelectedDatasetId}
+        setActiveTab={setActiveTab}
+      />
 
       {selectedDataset && (
         <div className="border rounded-lg p-3 border-status-success bg-green-600/2 overflow-hidden">
@@ -140,76 +112,30 @@ export default function RunEvaluationForm({
         </div>
       )}
 
-      <div>
-        <label className="inline-flex items-center text-xs font-medium mb-1.5 text-text-secondary">
-          Run Mode
-          <InfoTooltip
-            text={
-              <>
-                <strong>Batch</strong> — the standard mode. Runs every item in
-                the dataset and produces full metrics.
-                <br />
-                <br />
-                <strong>Fast</strong> — short-loop mode for quick iteration.
-                Only works on small datasets (≤10 unique rows / ≤50 items) and
-                text-evaluation configs.
-              </>
-            }
+      {selectedDataset && (
+        <div>
+          <Field
+            label="Duplication Factor (Optional)"
+            type="number"
+            value={duplicationFactor}
+            onChange={setDuplicationFactor}
+            disabled={isEvaluating}
           />
-        </label>
-        <RadioGroup<RunMode>
-          ariaLabel="Run mode"
-          className="ml-4"
-          value={runMode}
-          onChange={setRunMode}
-          disabled={isEvaluating}
-          options={[
-            { value: "batch", label: "Batch" },
-            {
-              value: "fast",
-              label: "Fast",
-              title:
-                selectedDataset && !fastEligible
-                  ? "This dataset is too large for Fast mode — pick a smaller one"
-                  : undefined,
-            },
-          ]}
-        />
-        {selectedDataset && !fastEligible && (
-          <p className="text-xs mt-1.5 text-status-error-text">
-            Fast mode isn&apos;t available for this dataset — pick a smaller one
-            or stay on Batch.
+          <p className="text-xs mt-1 text-text-secondary">
+            Overrides the dataset&apos;s stored duplication factor for this run
+            only. Defaults to {selectedDataset.duplication_factor}.
           </p>
-        )}
-      </div>
-
-      {submitError && (
-        <div className="rounded-lg px-3 py-2 bg-status-error-bg border border-status-error-border">
-          <p className="text-sm text-status-error-text">{submitError}</p>
         </div>
       )}
 
-      <div className="pt-2">
-        <Button
-          variant="primary"
-          size="lg"
-          fullWidth
-          onClick={onRun}
-          disabled={!canRun}
-        >
-          {isEvaluating ? (
-            <>
-              <div className="w-4 h-4 border-2 border-text-secondary border-t-transparent rounded-full animate-spin" />
-              Running Evaluation...
-            </>
-          ) : (
-            <>
-              <PlayIcon className="w-5 h-5" />
-              Run Evaluation
-            </>
-          )}
-        </Button>
-      </div>
+      <RunFormFooter
+        label="Run Evaluation"
+        busyLabel="Running Evaluation..."
+        isBusy={isEvaluating}
+        canRun={canRun}
+        onRun={onRun}
+        submitError={submitError}
+      />
     </div>
   );
 }

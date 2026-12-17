@@ -1,10 +1,13 @@
 export type Tab = "datasets" | "evaluations";
 
+export type TextEvalTab = Tab | "iterations";
+
 export interface TraceScore {
   name: string;
   value: number | string;
   data_type: "NUMERIC" | "CATEGORICAL";
   comment?: string;
+  reasoning?: string;
 }
 
 export interface TraceItem {
@@ -15,6 +18,7 @@ export interface TraceItem {
   question_id?: number;
   category?: string;
   scores: TraceScore[];
+  score_trace_url?: string;
 }
 
 export interface GroupedTraceItem {
@@ -42,6 +46,7 @@ export interface IndividualScore {
     response_id?: string;
   };
   trace_scores: TraceScore[];
+  score_trace_url?: string;
 }
 
 export interface CategoryMetric {
@@ -60,10 +65,27 @@ export interface SummaryScore {
   distribution?: Record<string, number>; // For categorical data
 }
 
+export interface ScoreBreakdownItem {
+  name: string;
+  score: number;
+  weight: number;
+  delta?: number | null;
+  verdict: string;
+}
+
+export interface OverallScore {
+  overall_score: number;
+  verdict: string;
+  breakdown: ScoreBreakdownItem[];
+  ai_summary?: string | null;
+}
+
 export interface NewScoreObjectV2 {
   summary_scores: SummaryScore[];
   traces: TraceItem[] | GroupedTraceItem[];
   category_metrics?: CategoryMetric[];
+  overall?: OverallScore | null;
+  ai_summary?: string | null;
 }
 
 export interface PerItemScore {
@@ -84,6 +106,7 @@ export interface LegacyScoreObject {
 
 export interface BasicScoreObject {
   summary_scores: SummaryScore[];
+  overall?: OverallScore | null;
 }
 
 export type ScoreObject =
@@ -124,12 +147,23 @@ export interface EvalCost {
   total_cost_usd: number;
 }
 
+export interface EvalLatencyEntry {
+  avg_latency_ms: number;
+}
+
+export interface EvalLatency {
+  response?: EvalLatencyEntry | null;
+  embedding?: EvalLatencyEntry | null;
+  judge?: EvalLatencyEntry | null;
+}
+
 export type RunMode = "batch" | "fast";
 
 export interface EvalJob {
   id: number;
   run_name: string;
   run_mode?: RunMode;
+  is_judge_run?: boolean;
   dataset_name: string;
   dataset_id: number;
   batch_job_id: number;
@@ -154,6 +188,7 @@ export interface EvalJob {
   organization_id: number;
   project_id: number;
   cost?: EvalCost | null;
+  latency?: EvalLatency | null;
   inserted_at: string;
   updated_at: string;
 }

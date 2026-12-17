@@ -41,7 +41,17 @@ export const MAX_OUTPUT_FLATTEN_DEPTH = 2;
 export const SPREADSHEET_STATE_STORAGE_PREFIX = "kaapi_sheet_state_";
 export const SPREADSHEET_STATE_SCHEMA_VERSION = 1;
 export const SPREADSHEET_STATE_DEBOUNCE_MS = 800;
-export const SPREADSHEET_PREVIEW_ROW_LIMIT = 5000;
+export const SPREADSHEET_PREVIEW_ROW_LIMIT = 1000;
+export const SPREADSHEET_PREVIEW_CELL_CHAR_LIMIT = 1000;
+export const SPREADSHEET_STATE_MAX_CHARS = 1_500_000;
+
+export const CACHE_TTL_MS = {
+  finishedRun: 30 * 60_000,
+  activeRun: 20_000,
+  runList: 15_000,
+  list: 60_000,
+  versionDetail: Infinity,
+} as const;
 
 export const MAX_DATASET_FILE_BYTES = 5 * 1024 * 1024;
 export const DATASET_SAMPLE_ROW_LIMIT = 10;

@@ -129,6 +129,7 @@ export interface AssessmentDetail extends AssessmentSummary {
 
 export interface BatchResultsLoad {
   rows: BatchResultRow[];
+  totalRows: number;
   counts: BatchCounts;
   inputHeaders: string[];
   runErrors: string[];
@@ -142,6 +143,16 @@ export interface ListAssessmentsQuery {
   offset?: number;
 }
 
+export interface RunRowHandlers {
+  onDetail?: (detail: AssessmentDetail) => void | Promise<void>;
+  /** Every row without its input, before onRow, to learn the columns. */
+  onOutputs?: (rows: Iterable<Record<string, unknown>>) => void;
+  onRow: (
+    row: Record<string, unknown>,
+    input: Record<string, unknown> | null,
+  ) => void;
+}
+
 export interface ResultsTarget {
   assessment_id: string;
   method: AssessmentMethodValue;
@@ -151,6 +162,7 @@ export interface AssessmentResultsPayload {
   status: AssessmentStatusValue;
   rows: Record<string, unknown>[];
   total_items: number;
+  total_rows: number;
   counts: BatchCounts | null;
   inputHeaders: string[];
   stage: string | null;

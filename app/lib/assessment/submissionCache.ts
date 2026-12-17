@@ -1,10 +1,16 @@
+import { readCache, setCache } from "@/app/lib/utils/cacheStore";
 import type { SubmissionInputs } from "@/app/lib/types/assessment";
 
 const DB_NAME = "kaapi_assessment";
 const DB_VERSION = 1;
 const STORE_NAME = "submission_inputs";
 
-const memory = new Map<string, SubmissionInputs>();
+const memoryKey = (submissionId: string) => `submission-inputs:${submissionId}`;
+const remember = (submissionId: string, inputs: SubmissionInputs) =>
+  setCache(memoryKey(submissionId), inputs, {
+    ttlMs: Infinity,
+    isEqual: () => false,
+  });
 
 function openDatabase(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === "undefined") return Promise.resolve(null);
@@ -31,7 +37,7 @@ function openDatabase(): Promise<IDBDatabase | null> {
 export async function readCachedInputs(
   submissionId: string,
 ): Promise<SubmissionInputs | null> {
-  const cached = memory.get(submissionId);
+  const cached = readCache<SubmissionInputs>(memoryKey(submissionId));
   if (cached) return cached;
 
   const db = await openDatabase();
@@ -52,7 +58,7 @@ export async function readCachedInputs(
   });
   db.close();
 
-  if (stored) memory.set(submissionId, stored);
+  if (stored) remember(submissionId, stored);
   return stored;
 }
 
@@ -60,7 +66,7 @@ export async function writeCachedInputs(
   submissionId: string,
   inputs: SubmissionInputs,
 ): Promise<void> {
-  memory.set(submissionId, inputs);
+  remember(submissionId, inputs);
 
   const db = await openDatabase();
   if (!db) return;

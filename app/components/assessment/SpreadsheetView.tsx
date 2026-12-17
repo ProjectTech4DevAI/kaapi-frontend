@@ -49,25 +49,25 @@ export default function SpreadsheetView({
     );
 
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-    let lastSerialized: string | null = null;
+    // Saving serializes the whole workbook, so only do it after an edit.
+    let dirty = false;
 
     const flushNow = () => {
       if (debounceTimer) {
         clearTimeout(debounceTimer);
         debounceTimer = null;
       }
+      if (!dirty) return;
+      dirty = false;
       try {
         const snapshot = api.getActiveWorkbook()?.save();
-        if (!snapshot) return;
-        const serialized = JSON.stringify(snapshot);
-        if (serialized === lastSerialized) return;
-        lastSerialized = serialized;
-        persistSpreadsheetState(runId, snapshot);
+        if (snapshot) persistSpreadsheetState(runId, snapshot);
       } catch {}
     };
 
     const cmdDisposable = api.onCommandExecuted((info) => {
       if (info.type !== UNIVER_MUTATION_TYPE) return;
+      dirty = true;
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(flushNow, SPREADSHEET_STATE_DEBOUNCE_MS);
     });

@@ -1,10 +1,12 @@
 import type { SelectOption } from "@/app/lib/types/ui";
 import type { ReactNode } from "react";
 import type {
+  AssessmentResultsPayload,
   AssessmentStatusValue,
   AssessmentSummary,
   BatchCounts,
   PageSlice,
+  SubmissionInputs,
 } from "./core";
 import type { AssessorSummary, AssessorVersion } from "./assessor";
 import type { WizardContext } from "./wizard";
@@ -122,6 +124,12 @@ export interface RunProgress {
   error: string | null;
 }
 
+export interface RunView {
+  payload: AssessmentResultsPayload;
+  outputSchema: Record<string, unknown> | null;
+  inputs: SubmissionInputs;
+}
+
 export interface UseRunResultsResult {
   results: FlatResultRow[];
   headers: string[];
@@ -144,6 +152,7 @@ export interface ResultsToolbarProps {
   subtitle: string;
   onBack: () => void;
   onDownload: () => void;
+  isDownloading?: boolean;
 }
 
 export interface SpreadsheetViewProps {

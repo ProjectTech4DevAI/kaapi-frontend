@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   ChevronRightIcon,
   DownloadIcon,
@@ -78,16 +79,14 @@ export default function RunRowActions({ row, onRetried }: RunRowActionsProps) {
           {isDownloading ? "Preparing…" : "Download"}
         </button>
       )}
-      <a
+      <Link
         href={href}
-        target="_blank"
-        rel="noopener noreferrer"
         onMouseEnter={prefetchInputs}
         onFocus={prefetchInputs}
         className={ACTION_CLASSES}
       >
         View results <ChevronRightIcon className="size-3.5!" />
-      </a>
+      </Link>
     </div>
   );
 }

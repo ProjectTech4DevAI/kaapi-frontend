@@ -109,12 +109,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error(body.error || "Failed to add API key");
     }
     setApiKeys([body.data]);
+    clearCache();
     window.dispatchEvent(new Event("kaapi-auth-changed"));
   }, []);
 
   const removeKey = useCallback(async () => {
     await fetch("/api/apikeys", { method: "DELETE", credentials: "include" });
     setApiKeys([]);
+    clearCache();
     window.dispatchEvent(new Event("kaapi-auth-changed"));
   }, []);
 

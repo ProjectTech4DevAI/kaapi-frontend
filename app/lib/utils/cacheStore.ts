@@ -17,8 +17,15 @@ const limits: CacheLimits = { maxEntries: 100, maxBytes: 20 * 1024 * 1024 };
 
 // Map keeps insertion order, so the first key is the least recently used.
 const entries = new Map<string, Entry>();
-const pending = new Map<string, Promise<unknown>>();
+const pending = new Map<
+  string,
+  { request: Promise<unknown>; version?: CacheVersion }
+>();
+// Bumped on every write or invalidation; a request only stores its result
+// if the key's generation is unchanged since it started.
 const generations = new Map<string, number>();
+const bump = (key: string) =>
+  generations.set(key, (generations.get(key) ?? 0) + 1);
 const listeners = new Map<string, Set<() => void>>();
 const snapshots = new Map<string, CacheSnapshot>();
 let totalBytes = 0;
@@ -30,8 +37,10 @@ function primitiveBytes(value: unknown): number {
 
 export function estimateBytes(value: unknown): number {
   if (!value || typeof value !== "object") return primitiveBytes(value);
-  if (ArrayBuffer.isView(value)) return value.byteLength;
-  if (value instanceof Map) return estimateBytes([...value]);
+  if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer)
+    return value.byteLength;
+  if (value instanceof Map || value instanceof Set)
+    return estimateBytes([...value]);
   let total = 0;
   if (Array.isArray(value)) {
     for (const item of value) total += estimateBytes(item);
@@ -43,15 +52,18 @@ export function estimateBytes(value: unknown): number {
   return total;
 }
 
-const isObject = (value: unknown): value is object =>
-  typeof value === "object" && value !== null;
+const isPlain = (value: unknown): value is object => {
+  if (typeof value !== "object" || value === null) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null || Array.isArray(value);
+};
 
+// Other object types (Set, Date, Blob…) only equal themselves, so a refetch
+// of them always counts as a change.
 export function deepEqual(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
-  if (!isObject(a) || !isObject(b)) return false;
-  if (a instanceof Map || b instanceof Map) {
-    return a instanceof Map && b instanceof Map && deepEqual([...a], [...b]);
-  }
+  if (a instanceof Map && b instanceof Map) return deepEqual([...a], [...b]);
+  if (!isPlain(a) || !isPlain(b)) return false;
   if (Array.isArray(a) !== Array.isArray(b)) return false;
   const left = a as Record<string, unknown>;
   const right = b as Record<string, unknown>;
@@ -115,11 +127,7 @@ function ttlOf<T>(value: T, options: CacheOptions<T>): number {
   return typeof ttlMs === "function" ? ttlMs(value) : ttlMs;
 }
 
-export function setCache<T>(
-  key: string,
-  value: T,
-  options: CacheOptions<T> = {},
-): T {
+function write<T>(key: string, value: T, options: CacheOptions<T>): T {
   const previous = unchangedEntry(key, value, options);
   const kept = previous ? (previous.value as T) : value;
   const ttl = ttlOf(kept, options);
@@ -138,6 +146,16 @@ export function setCache<T>(
   return kept;
 }
 
+/** Writes a value directly; a request already running for the key is ignored. */
+export function setCache<T>(
+  key: string,
+  value: T,
+  options: CacheOptions<T> = {},
+): T {
+  bump(key);
+  return write(key, value, options);
+}
+
 export function fetchCached<T>(
   key: string,
   fetcher: () => Promise<T>,
@@ -147,23 +165,26 @@ export function fetchCached<T>(
   const fresh = force ? undefined : freshEntry(key, options.version);
   if (fresh) return Promise.resolve(fresh.value as T);
   const inFlight = pending.get(key);
-  if (inFlight) return inFlight as Promise<T>;
+  if (inFlight) {
+    if (inFlight.version === options.version)
+      return inFlight.request as Promise<T>;
+    bump(key);
+  }
 
   const generation = generations.get(key) ?? 0;
   const isCurrent = () => (generations.get(key) ?? 0) === generation;
   const request = fetcher()
-    .then((value) => (isCurrent() ? setCache(key, value, options) : value))
+    .then((value) => (isCurrent() ? write(key, value, options) : value))
     .catch((error: unknown) => {
       if (isCurrent()) emit(key, { error: toError(error) });
       throw error;
     })
     .finally(() => {
-      if (pending.get(key) !== request) return;
+      if (pending.get(key)?.request !== request) return;
       pending.delete(key);
-      generations.delete(key);
       emit(key, { isFetching: false });
     });
-  pending.set(key, request);
+  pending.set(key, { request, version: options.version });
   emit(key, { isFetching: true, error: null });
   return request;
 }
@@ -193,8 +214,8 @@ export function invalidateCache(
   for (const key of keys) {
     if (!test(key)) continue;
     remove(key);
-    if (pending.delete(key))
-      generations.set(key, (generations.get(key) ?? 0) + 1);
+    pending.delete(key);
+    bump(key);
     emit(key, {
       isFetching: false,
       revision: getCacheSnapshot(key).revision + 1,

@@ -15,7 +15,6 @@ import {
   FAILED_ASSESSMENT_STATUSES,
   RETRYABLE_ASSESSMENT_STATUSES,
   ROW_ERROR_KEY,
-  SPREADSHEET_STATE_MAX_CHARS,
   SPREADSHEET_STATE_SCHEMA_VERSION,
   SPREADSHEET_STATE_STORAGE_PREFIX,
   STAGE_LABELS,
@@ -138,10 +137,6 @@ export function persistSpreadsheetState(runId: string, data: object): void {
   };
   const key = spreadsheetStorageKey(runId);
   const payload = JSON.stringify(envelope);
-  if (payload.length > SPREADSHEET_STATE_MAX_CHARS) {
-    localStorage.removeItem(key);
-    return;
-  }
   try {
     localStorage.setItem(key, payload);
   } catch (err) {

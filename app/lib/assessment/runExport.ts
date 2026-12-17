@@ -1,5 +1,4 @@
 import { isJsonlUrl } from "@/app/lib/assessment/batchFiles";
-import { ASSESSMENT_OUTPUT_KEY_PREFIX } from "@/app/lib/assessment/constants";
 import {
   buildColumnOrder,
   mergeSubmissionInputs,
@@ -33,25 +32,19 @@ function createCsvWriter() {
       parts.push(new Blob(lines));
       lines = [];
     },
-    finish: () => csvBlob([...parts, new Blob(lines)]),
+    finish: (header: string[]) =>
+      csvBlob([csvLine(header), ...parts, new Blob(lines)]),
   };
 }
 
-// Output keys flattened without inputs; flattenBatchRow prefixes a key that
-// clashes with an input column, so mirror that here.
-function headerFor(
-  outputKeys: Set<string>,
-  inputKeys: string[],
-  extras: Pick<RunView, "outputSchema" | "inputs">,
-): string[] {
-  const inputs = new Set(inputKeys);
-  const outputs = [...outputKeys].map((key) =>
-    inputs.has(key) ? `${ASSESSMENT_OUTPUT_KEY_PREFIX}${key}` : key,
+// A column first seen in a later row is appended; earlier rows just end
+// before it, which spreadsheets read as empty cells.
+function addNewColumns(header: string[], row: Record<string, unknown>): void {
+  const known = new Set(header);
+  const added = Object.keys(row).filter(
+    (key) => !known.has(key) && hasCellValue(row[key]),
   );
-  return tableColumns(
-    [...new Set([...inputKeys, ...outputs])],
-    buildColumnOrder(inputKeys, extras.outputSchema),
-  );
+  header.push(...tableColumns(added));
 }
 
 // Streams every row of the run into a CSV download without keeping the rows.
@@ -91,14 +84,18 @@ export async function downloadRunCsv(
       const full = mergeSubmissionInputs([row], loaded.inputs)[0];
       if (!header) {
         const inputKeys = input ? Object.keys(input) : loaded.inputs.headers;
-        header = headerFor(outputKeys, inputKeys, loaded);
-        writer.write(header);
+        header = tableColumns(
+          [...new Set([...inputKeys, ...outputKeys])],
+          buildColumnOrder(inputKeys, loaded.outputSchema),
+        );
       }
-      writer.write(header.map((key) => tableCell(full[key])));
+      addNewColumns(header, full);
+      const columns = header;
+      writer.write(columns.map((key) => tableCell(full[key])));
       count += 1;
     },
   });
 
-  if (count > 0) downloadBlob(fileName, writer.finish());
+  if (header && count > 0) downloadBlob(fileName, writer.finish(header));
   return count;
 }

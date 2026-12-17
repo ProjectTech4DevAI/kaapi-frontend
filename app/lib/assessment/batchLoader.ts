@@ -68,7 +68,7 @@ function record<T>(
     grown.set(file.flags);
     file.flags = grown;
   }
-  file.flags[index] |= flag;
+  file.flags[index] = flag;
   file.size = Math.max(file.size, index + 1);
   if (index < file.rowLimit) file.kept.set(index, value);
 }

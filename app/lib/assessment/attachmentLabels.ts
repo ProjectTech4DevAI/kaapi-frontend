@@ -1,10 +1,4 @@
-import type { Attachment, PromptFieldType } from "@/app/lib/types/assessment";
-
-// Attachments reach the model as file parts, so a `{COLUMN}` placeholder for
-// one would stay in the prompt as a literal. Saved templates use a readable
-// label instead, which turns back into a column chip when a version is opened.
-
-type AttachmentType = Exclude<PromptFieldType, "text">;
+import type { Attachment, AttachmentType } from "@/app/lib/types/assessment";
 
 const TYPE_WORDS: Record<AttachmentType, string> = {
   image: "image",
@@ -15,12 +9,10 @@ const TYPE_WORDS: Record<AttachmentType, string> = {
 const LABEL_RE = /\[Attached (image|PDF|video): ([^\]\r\n]+)\]/g;
 
 export function attachmentLabel(name: string, type: AttachmentType): string {
-  // A name the label cannot carry keeps the placeholder form.
   if (/[\]\r\n]/.test(name)) return `{${name}}`;
   return `[Attached ${TYPE_WORDS[type]}: ${name}]`;
 }
 
-// Only labels of declared attachment columns are restored.
 export function restoreAttachmentPlaceholders(
   template: string,
   attachments: Attachment[],

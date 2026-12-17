@@ -3,12 +3,8 @@ import type {
   BatchErrorRecords,
   BatchPreFilterVerdict,
   ProviderLine,
+  ProviderOutcome,
 } from "@/app/lib/types/assessment";
-
-// Parsers for the raw JSONL run files. Mirrors the backend's
-// app/services/assessment/api/batch.py::parse_one.
-
-type Outcome = Pick<ProviderLine, "text" | "error">;
 
 const ROW_ID = /^row_(\d+)$/;
 const TAGGED_JSON_ERROR = /^(\[[^\]]+\]\s*)?(\{[\s\S]*\})$/;
@@ -60,7 +56,7 @@ function rowIndexOf(line: Record<string, unknown>): number | null {
 function openAiOutcome(
   response: Record<string, unknown>,
   body: Record<string, unknown>,
-): Outcome {
+): ProviderOutcome {
   const status =
     typeof response.status_code === "number" ? response.status_code : 200;
   const bodyError = messageOf(body.error);
@@ -96,7 +92,7 @@ function geminiText(response: Record<string, unknown>): string {
     .join("");
 }
 
-function responseOutcome(response: Record<string, unknown>): Outcome {
+function responseOutcome(response: Record<string, unknown>): ProviderOutcome {
   if (isPlainObject(response.body))
     return openAiOutcome(response, response.body);
   if (Array.isArray(response.content))
@@ -106,7 +102,7 @@ function responseOutcome(response: Record<string, unknown>): Outcome {
   return { text: "", error: null };
 }
 
-function providerOutcome(line: Record<string, unknown>): Outcome {
+function providerOutcome(line: Record<string, unknown>): ProviderOutcome {
   if (line.error || line.error_raw) {
     const error = messageOf(line.error) ?? messageOf(line.error_raw);
     return { text: null, error: error ?? "provider error" };

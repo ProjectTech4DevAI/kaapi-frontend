@@ -71,3 +71,10 @@ export interface SplitPaneProps {
   defaultLeftPercent?: number;
   label?: string;
 }
+
+export interface SortSelectProps<T extends string> {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  ariaLabel: string;
+}

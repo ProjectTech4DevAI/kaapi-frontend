@@ -1,4 +1,5 @@
 import type {
+  HomeSort,
   PostProcessingConfig,
   PostProcessingFilterRule,
   ResultTone,
@@ -13,6 +14,14 @@ export const ASSESSORS_PER_PAGE = 8;
 export const ASSESSOR_VERSION_CHIP_COUNT = 2;
 export const ASSESSOR_SUMMARY_PAGE_LIMIT = 100;
 export const RUNS_PER_PAGE = 4;
+
+export const HOME_SORT_OPTIONS: { value: HomeSort; label: string }[] = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+  { value: "updated", label: "Recently updated" },
+  { value: "name-asc", label: "Name A–Z" },
+  { value: "name-desc", label: "Name Z–A" },
+];
 
 export const RESULTS_POLL_INTERVAL_MS = 60_000;
 

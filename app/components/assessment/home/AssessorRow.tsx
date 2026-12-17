@@ -1,11 +1,14 @@
 "use client";
 
 import { EditIcon, TrashIcon } from "@/app/components/icons";
+import { Button } from "@/app/components/ui";
 import { formatRelativeTime } from "@/app/lib/utils";
 import { ASSESSOR_VERSION_CHIP_COUNT } from "@/app/lib/assessment/constants";
 import AssessorVersionChips from "./AssessorVersionChips";
 import AssessorVersionList from "./AssessorVersionList";
 import type { AssessorRowProps } from "@/app/lib/types/assessment";
+
+const MENU_ITEM_CLASSES = "justify-start! rounded-md! py-2! text-[13px]!";
 
 function AssessorActions({
   assessor,
@@ -52,10 +55,13 @@ function AssessorActions({
         className="absolute right-0 z-10 mt-1 w-44 rounded-lg border border-border bg-bg-primary p-1 text-[13px] shadow-md"
         onMouseDown={(event) => event.preventDefault()}
       >
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
+          fullWidth
           disabled={!version}
-          className="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-text-primary hover:bg-neutral-50 disabled:opacity-50"
+          className={`${MENU_ITEM_CLASSES} text-text-primary!`}
           onClick={() =>
             version &&
             onEditVersion({
@@ -67,11 +73,14 @@ function AssessorActions({
         >
           <EditIcon className="size-3.5" /> Edit{" "}
           {version ? `v${version}` : "assessor"}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
+          fullWidth
           disabled={deletingKey === assessor.id}
-          className="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-status-error-text hover:bg-status-error-bg"
+          className={`${MENU_ITEM_CLASSES} text-status-error-text! hover:bg-status-error-bg!`}
           onClick={(event) => {
             const menu = event.currentTarget.closest("details");
             if (menu) menu.open = false;
@@ -79,7 +88,7 @@ function AssessorActions({
           }}
         >
           <TrashIcon className="size-3.5" /> Delete assessor
-        </button>
+        </Button>
       </div>
     </details>
   );

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { NextRequest, NextResponse } from "next/server";
-import { getRequestApiKey } from "@/app/lib/apiClient";
+import { hasSessionCookie } from "@/app/lib/authCookie";
 
 // Streams a signed run file for browsers the bucket's CORS policy blocks.
 // Only signed-in callers and the exact bucket hosts in ASSESSMENT_FILE_HOSTS
@@ -31,7 +31,7 @@ const SAFE_HEADERS = {
 };
 
 export async function GET(request: NextRequest) {
-  if (!getRequestApiKey(request)) {
+  if (!hasSessionCookie(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

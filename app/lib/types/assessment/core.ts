@@ -75,7 +75,6 @@ export interface BatchResultRow {
   error?: string | null;
   // Terminal run: a row without output now will never get one.
   settled?: boolean;
-  hasAssessmentFile?: boolean;
 }
 
 export interface ProviderLine {

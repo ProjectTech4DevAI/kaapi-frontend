@@ -7,7 +7,10 @@ import {
   parseTopicRelevance,
 } from "@/app/lib/assessment/batchFiles";
 import { cachedFile, forEachLine } from "@/app/lib/assessment/batchFileStream";
-import { TERMINAL_ASSESSMENT_STATUSES } from "@/app/lib/assessment/constants";
+import {
+  NO_OUTPUT_ROW_ERROR,
+  TERMINAL_ASSESSMENT_STATUSES,
+} from "@/app/lib/assessment/constants";
 import { normalizeStatus } from "@/app/lib/assessment/results";
 import type {
   AssessmentDetail,
@@ -24,6 +27,11 @@ interface RunFiles {
   verdicts?: Map<number, BatchPreFilterVerdict>;
   cells?: Map<number, BatchAssessmentCell>;
   errors?: BatchErrorRecords;
+}
+
+interface RunState {
+  settled: boolean;
+  error: string | null;
 }
 
 function loadInput(id: string, url: string) {
@@ -83,17 +91,31 @@ async function loadRunFiles(detail: AssessmentDetail): Promise<RunFiles> {
   return { input: inputRows, verdicts, cells, errors: errorRecords };
 }
 
+// Why a finished, ungated row has no assessment when no file names a cause.
+function missingOutputReason(
+  index: number,
+  files: RunFiles,
+  run: RunState,
+): string | null {
+  if (!run.settled) return null;
+  if (files.cells) return files.cells.has(index) ? null : NO_OUTPUT_ROW_ERROR;
+  return run.error;
+}
+
 function buildRow(
   index: number,
   files: RunFiles,
-  settled: boolean,
+  run: RunState,
 ): BatchResultRow {
   const verdict = files.verdicts?.get(index);
   const cell = files.cells?.get(index);
   const gated = verdict?.verdict === false;
   const assessment = !gated && cell && "value" in cell ? cell.value : null;
   const providerError = !gated && cell && "error" in cell ? cell.error : null;
-  const rowError = providerError ?? files.errors?.rowErrors.get(index) ?? null;
+  const rowError =
+    providerError ??
+    files.errors?.rowErrors.get(index) ??
+    missingOutputReason(index, files, run);
 
   return {
     row_index: index,
@@ -103,8 +125,7 @@ function buildRow(
       pre_filter: verdict ? { topic_relevance: verdict } : null,
     },
     error: gated || assessment !== null ? null : rowError,
-    settled,
-    hasAssessmentFile: files.cells !== undefined,
+    settled: run.settled,
   };
 }
 
@@ -131,18 +152,20 @@ export async function loadBatchResults(
   detail: AssessmentDetail,
 ): Promise<BatchResultsLoad> {
   const files = await loadRunFiles(detail);
-  const settled = TERMINAL_ASSESSMENT_STATUSES.has(
-    normalizeStatus(detail.status),
-  );
+  const errors = runErrors(detail, files);
+  const run: RunState = {
+    settled: TERMINAL_ASSESSMENT_STATUSES.has(normalizeStatus(detail.status)),
+    error: errors[0] ?? null,
+  };
   const total = Math.max(detail.total_items ?? 0, files.input?.length ?? 0);
   const rows = Array.from({ length: total }, (_, index) =>
-    buildRow(index, files, settled),
+    buildRow(index, files, run),
   );
 
   return {
     rows,
     counts: countRows(rows),
     inputHeaders: Object.keys(files.input?.[0] ?? {}),
-    runErrors: runErrors(detail, files),
+    runErrors: errors,
   };
 }

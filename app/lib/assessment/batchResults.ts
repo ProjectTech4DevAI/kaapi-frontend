@@ -7,6 +7,7 @@ import {
   SCORE_OBJECT_KEYS,
   PREFILTER_DECISION_KEY,
   PREFILTER_REASONING_KEY,
+  ROW_ERROR_KEY,
 } from "@/app/lib/assessment/constants";
 import { isPlainObject } from "@/app/lib/utils";
 import type {
@@ -86,8 +87,7 @@ function rowStatus(row: BatchResultRow): string {
     return "filtered";
   if (row.error) return "error";
   if (row.output.assessment != null) return "assessed";
-  if (!row.settled) return "processing";
-  return row.hasAssessmentFile ? "no_output" : "passed";
+  return row.settled ? "passed" : "processing";
 }
 
 export function flattenBatchRow(row: BatchResultRow): FlatResultRow {
@@ -96,7 +96,7 @@ export function flattenBatchRow(row: BatchResultRow): FlatResultRow {
   writeAssessment(flat, row.output);
 
   flat.row_index = row.row_index;
-  flat.error = row.error ?? null;
+  flat[ROW_ERROR_KEY] = row.error ?? null;
   flat.result_status = rowStatus(row);
   return flat;
 }

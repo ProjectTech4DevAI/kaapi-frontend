@@ -14,6 +14,7 @@ import {
   COMPLETED_ASSESSMENT_STATUSES,
   FAILED_ASSESSMENT_STATUSES,
   RETRYABLE_ASSESSMENT_STATUSES,
+  ROW_ERROR_KEY,
   SPREADSHEET_STATE_SCHEMA_VERSION,
   SPREADSHEET_STATE_STORAGE_PREFIX,
   STAGE_LABELS,
@@ -234,10 +235,17 @@ export function savedSnapshotMatchesHeaders(
 }
 
 const BOM_UTF8 = "\uFEFF";
+const CSV_LINE_END = "\r\n";
 
+const csvCell = (cell: string) =>
+  /[",\n\r]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
+
+const csvLine = (row: string[]) => row.map(csvCell).join(",") + CSV_LINE_END;
+
+// Each row is its own Blob part, so a large run is never joined into one string.
 export function downloadCsv(fileName: string, matrix: string[][]): void {
   if (typeof document === "undefined") return;
-  const blob = new Blob([BOM_UTF8, rowsToCsv(matrix)], {
+  const blob = new Blob([BOM_UTF8, ...matrix.map(csvLine)], {
     type: "text/csv;charset=utf-8;",
   });
   const url = URL.createObjectURL(blob);
@@ -245,13 +253,7 @@ export function downloadCsv(fileName: string, matrix: string[][]): void {
   link.href = url;
   link.download = `${fileName || "results"}.csv`;
   link.click();
-  URL.revokeObjectURL(url);
-}
-
-export function rowsToCsv(matrix: string[][]): string {
-  const escape = (cell: string) =>
-    /[",\n\r]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
-  return matrix.map((row) => row.map(escape).join(",")).join("\r\n");
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 function orderKeys(keys: string[], order?: string[]): string[] {
@@ -261,6 +263,12 @@ function orderKeys(keys: string[], order?: string[]): string[] {
   const seen = new Set(ranked);
   return [...ranked, ...keys.filter((key) => !seen.has(key))];
 }
+
+// First, so a failed row's reason is visible without scrolling past the inputs.
+const withErrorFirst = (keys: string[]): string[] =>
+  keys.includes(ROW_ERROR_KEY)
+    ? [ROW_ERROR_KEY, ...keys.filter((key) => key !== ROW_ERROR_KEY)]
+    : keys;
 
 export function jsonResultsToTableData(
   results: Record<string, unknown>[],
@@ -289,15 +297,16 @@ export function jsonResultsToTableData(
       "total_tokens",
       "updated_at",
       "result_status",
-      "error",
       "row_id",
       "row_index",
       "experiment_name",
     ]);
 
-  const allKeys = orderKeys(
-    Array.from(new Set(results.flatMap((r) => Object.keys(r)))),
-    opts?.columnOrder,
+  const allKeys = withErrorFirst(
+    orderKeys(
+      Array.from(new Set(results.flatMap((r) => Object.keys(r)))),
+      opts?.columnOrder,
+    ),
   );
   const displayKeys = allKeys.filter((k) => !skipFields.has(k));
 

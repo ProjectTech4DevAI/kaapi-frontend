@@ -11,6 +11,7 @@ import type {
 type Outcome = Pick<ProviderLine, "text" | "error">;
 
 const ROW_ID = /^row_(\d+)$/;
+const TAGGED_JSON_ERROR = /^(\[[^\]]+\]\s*)?(\{[\s\S]*\})$/;
 const EMPTY_OUTPUT = "empty output";
 const RUN_ERROR_TYPES = new Set([
   "execution_error",
@@ -32,8 +33,18 @@ function parseJson(raw: string): unknown {
   }
 }
 
+// '[VERTEX] {"code":3,"message":"Cannot fetch…"}' reads as '[VERTEX] Cannot fetch…'.
+function readableError(message: string): string {
+  const match = TAGGED_JSON_ERROR.exec(message.trim());
+  const inner = match ? parseJson(match[2]) : undefined;
+  if (!match || !isPlainObject(inner) || typeof inner.message !== "string")
+    return message;
+  return `${match[1] ?? ""}${inner.message}`;
+}
+
 function messageOf(value: unknown): string | null {
-  if (typeof value === "string") return value.trim() ? value : null;
+  if (typeof value === "string")
+    return value.trim() ? readableError(value) : null;
   if (!isPlainObject(value)) return null;
   return typeof value.message === "string" && value.message.trim()
     ? value.message

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useToast } from "@/app/hooks/useToast";
 import { useAssessmentData } from "@/app/hooks/useAssessmentData";
 import { useSubmissionForm } from "@/app/hooks/useSubmissionForm";
@@ -37,11 +37,20 @@ export function useSubmissionStep(): UseSubmissionStepResult {
     useState<DatasetViewModalData | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  const selection = useRef(0);
+  useEffect(
+    () => () => {
+      selection.current++;
+    },
+    [],
+  );
+
   const handleSelect = useCallback(
     async (id: string, selectedName?: string) => {
+      const request = ++selection.current;
       setDatasetId(id);
       if (!id) {
-        setDatasetName("");
+        setIsLoadingColumns(false);
         return;
       }
 
@@ -53,21 +62,23 @@ export function useSubmissionStep(): UseSubmissionStepResult {
       setIsLoadingColumns(true);
       try {
         const preview = await list.loadPreview(id);
+        if (request !== selection.current) return;
         const { headers, sampleRow } = nonBlankColumns(preview);
         setDataset(id, headers, sampleRow, resolvedName);
       } catch (caught) {
+        if (request !== selection.current) return;
         setDatasetId("");
-        setDatasetName("");
         toast.error(getAsyncErrorMessage("load submission columns", caught));
       } finally {
-        setIsLoadingColumns(false);
+        if (request === selection.current) setIsLoadingColumns(false);
       }
     },
     [list, setDataset, setDatasetId, setDatasetName, toast],
   );
 
   const handleCreate = useCallback(async () => {
-    if (!form.file || !form.name.trim()) return;
+    if (!form.file || !form.name.trim()) return false;
+    const request = selection.current;
     setIsCreating(true);
     try {
       const created = await data.createSubmission({
@@ -78,9 +89,12 @@ export function useSubmissionStep(): UseSubmissionStepResult {
       await list.reload();
       form.reset();
       toast.success(`Submission set "${created.name}" created`);
-      await handleSelect(created.submission_id, created.name);
+      if (request === selection.current)
+        await handleSelect(created.submission_id, created.name);
+      return true;
     } catch (caught) {
       toast.error(getAsyncErrorMessage("create submission set", caught));
+      return false;
     } finally {
       setIsCreating(false);
     }
@@ -111,9 +125,8 @@ export function useSubmissionStep(): UseSubmissionStepResult {
       try {
         await data.deleteSubmission(id);
         list.forgetPreview(String(id));
-        if (selectedId === id.toString()) {
-          setDatasetId("");
-          setDatasetName("");
+        if (useAssessmentDatasetStore.getState().datasetId === id) {
+          await handleSelect("");
         }
         await list.reload();
         toast.success("Submission set deleted");
@@ -123,7 +136,7 @@ export function useSubmissionStep(): UseSubmissionStepResult {
         setDeletingId(null);
       }
     },
-    [data, list, selectedId, setDatasetId, setDatasetName, toast],
+    [data, handleSelect, list, toast],
   );
 
   useEffect(() => {

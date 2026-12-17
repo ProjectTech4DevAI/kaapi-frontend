@@ -21,6 +21,10 @@
     "date-fns-tz": "^3.2.0",
     "highlight.js": "^11.11.1",
     "next": "^16.0.7",
+    "prosemirror-history": "^1.5.3",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.44.3",
     "react": "19.2.0",
     "react-dom": "19.2.0",
     "react-markdown": "^10.1.0",
@@ -28,9 +32,13 @@
     "recharts": "^3.8.1",
     "rehype-highlight": "^7.0.2",
     "remark-gfm": "^4.0.1",
+    "rxjs": "^7.8.2",
     "swr": "^2.3.6",
     "xlsx": "^0.18.5",
     "zustand": "^5.0.12"
+  },
+  "overrides": {
+    "@univerjs/icons": "1.10.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.2",

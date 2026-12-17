@@ -75,6 +75,9 @@ export function useAssessmentWizard({
       setCompletedSteps(
         new Set(wizardOpenSteps(nextFlow).filter((open) => open < entry)),
       );
+      clearDataset();
+      draft.reset();
+      saveFlow.rebaseline(null);
       if (nextContext) {
         version.load(nextContext, (detail) => {
           draft.loadFromVersion(detail);
@@ -82,9 +85,6 @@ export function useAssessmentWizard({
         });
       } else {
         version.reset();
-        draft.reset();
-        clearDataset();
-        saveFlow.rebaseline(null);
       }
     },
     [clearDataset, draft, saveFlow, version],

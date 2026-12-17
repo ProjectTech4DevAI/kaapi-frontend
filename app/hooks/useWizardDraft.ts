@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { rewriteToken } from "@/app/lib/assessment/promptTokens";
 import { draftFromVersion, emptyDraft } from "@/app/lib/assessment/draft";
+import { useAssessmentModels } from "@/app/hooks/useAssessmentModels";
 import {
-  buildDefaultParams,
-  getDefaultModelForProvider,
+  modelSelection,
+  withDefaultSelection,
 } from "@/app/lib/data/assessmentModels";
 import type {
   AssessorVersionDetail,
@@ -20,7 +21,18 @@ import type {
 import type { ProviderType } from "@/app/lib/types/configs";
 
 export function useWizardDraft(): UseWizardDraftResult {
-  const [draft, setDraft] = useState<WizardDraft>(emptyDraft);
+  const [raw, setDraft] = useState<WizardDraft>(emptyDraft);
+  const { catalog } = useAssessmentModels();
+  const draft = useMemo(() => {
+    const { prefilter, assessment } = raw.models;
+    return {
+      ...raw,
+      models: {
+        prefilter: withDefaultSelection(prefilter, catalog),
+        assessment: withDefaultSelection(assessment, catalog),
+      },
+    };
+  }, [raw, catalog]);
 
   const setPrefilterEnabled = useCallback((prefilterEnabled: boolean) => {
     setDraft((current) => ({ ...current, prefilterEnabled }));
@@ -58,32 +70,35 @@ export function useWizardDraft(): UseWizardDraftResult {
 
   const setModel = useCallback(
     (step: PromptStepId, provider: ProviderType, model: string) => {
-      const next = model || getDefaultModelForProvider(provider);
+      const next = modelSelection(catalog, provider, model);
       setDraft((current) => ({
         ...current,
         models: {
           ...current.models,
-          [step]: { provider, model: next, params: buildDefaultParams(next) },
+          [step]: next,
         },
       }));
     },
-    [],
+    [catalog],
   );
 
   const setModelParam = useCallback(
     (step: PromptStepId, key: string, value: string | number) => {
-      setDraft((current) => ({
-        ...current,
-        models: {
-          ...current.models,
-          [step]: {
-            ...current.models[step],
-            params: { ...current.models[step].params, [key]: value },
+      setDraft((current) => {
+        const selected = withDefaultSelection(current.models[step], catalog);
+        return {
+          ...current,
+          models: {
+            ...current.models,
+            [step]: {
+              ...selected,
+              params: { ...selected.params, [key]: value },
+            },
           },
-        },
-      }));
+        };
+      });
     },
-    [],
+    [catalog],
   );
 
   const loadFromVersion = useCallback((detail: AssessorVersionDetail) => {

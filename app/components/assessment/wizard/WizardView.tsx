@@ -43,6 +43,11 @@ export default function WizardView({ wizard, onHome }: WizardViewProps) {
   const selectedSubmission = submission.submissions.find(
     (item) => item.submission_id === wizard.submissionId,
   );
+  const pending =
+    submission.isLoadingColumns ||
+    submission.isCreating ||
+    Boolean(submission.deletingId);
+  const unavailable = wizard.context && !wizard.versionDetail;
   const footer = wizardFooterState({
     wizard,
     hasSubmission: Boolean(wizard.submissionId),
@@ -57,8 +62,16 @@ export default function WizardView({ wizard, onHome }: WizardViewProps) {
         currentStep={wizard.step}
         completedSteps={wizard.completedSteps}
         onStepClick={wizard.goToStep}
-        onHome={onHome}
+        onHome={wizard.isSubmitting ? undefined : onHome}
+        locked={
+          pending ||
+          wizard.isSubmitting ||
+          wizard.isLoadingContext ||
+          Boolean(unavailable)
+        }
         isStepAllowed={(candidate) =>
+          !(candidate === 4 && wizard.isDirty) &&
+          !(wizard.step === 1 && candidate > 1 && footer.nextDisabled) &&
           isWizardStepAllowed({
             flow: wizard.flow,
             step: candidate,
@@ -71,7 +84,7 @@ export default function WizardView({ wizard, onHome }: WizardViewProps) {
             <span className="truncate text-xs text-text-secondary">
               {wizardContextLabel(wizard)}
             </span>
-            {promptStep && (
+            {promptStep && !unavailable && !wizard.isLoadingContext && (
               <ModelChip
                 step={promptStep}
                 selection={draft.draft.models[promptStep]}
@@ -83,30 +96,43 @@ export default function WizardView({ wizard, onHome }: WizardViewProps) {
         }
       />
 
-      <WizardStepBody
-        wizard={wizard}
-        submission={submission}
-        columns={columns}
-        sampleRow={sampleRow}
-      />
+      {wizard.isLoadingContext || unavailable ? (
+        <p className="p-6" role="status">
+          {wizard.isLoadingContext
+            ? "Loading assessor…"
+            : "Could not load this version. Return home and try again."}
+        </p>
+      ) : (
+        <>
+          <WizardStepBody
+            wizard={wizard}
+            submission={submission}
+            columns={columns}
+            sampleRow={sampleRow}
+          />
 
-      <WizardFooter
-        showBack={footer.showBack}
-        hint={footer.hint}
-        nextLabel={footer.nextLabel}
-        nextDisabled={footer.nextDisabled}
-        isBusy={wizard.isSubmitting}
-        onBack={wizard.back}
-        onNext={() => runPrimaryAction(wizard)}
-      />
+          <WizardFooter
+            showBack={footer.showBack}
+            hint={footer.hint}
+            nextLabel={footer.nextLabel}
+            nextDisabled={pending || footer.nextDisabled}
+            isBusy={wizard.isSubmitting}
+            onBack={wizard.back}
+            onNext={() => runPrimaryAction(wizard)}
+          />
+        </>
+      )}
 
       <ReviewSaveModal
+        key={wizard.context?.version ?? "new"}
         open={wizard.isReviewOpen}
         draft={draft.draft}
         sampleRow={sampleRow}
         defaultName={wizard.context?.assessorName ?? ""}
         isSaving={wizard.isSaving}
-        onClose={wizard.closeReview}
+        onClose={() => {
+          if (!wizard.isSaving) wizard.closeReview();
+        }}
         onSave={wizard.saveVersion}
       />
 

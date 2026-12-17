@@ -10,7 +10,9 @@ import type {
 } from "@/app/lib/types/assessment";
 import type { ProviderType } from "@/app/lib/types/configs";
 
-const PLACEHOLDER_RE = /\{([A-Za-z_]\w*)\}/g;
+import { DEFAULT_ASSESSMENT_PROVIDER } from "@/app/lib/data/assessmentModels";
+import { templatePlaceholders } from "./promptTokens";
+import { restoreAttachmentPlaceholders } from "./attachmentLabels";
 
 const asRecord = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null
@@ -67,12 +69,6 @@ function attachmentsFrom(
     }));
 }
 
-function placeholders(template: string): string[] {
-  return [
-    ...new Set([...template.matchAll(PLACEHOLDER_RE)].map((match) => match[1])),
-  ];
-}
-
 function prefilterSelection(
   prefilters: Record<string, unknown>,
 ): AssessorModelSelection | null {
@@ -81,7 +77,10 @@ function prefilterSelection(
 
   const params = asRecord(topic.params);
   return {
-    provider: asString(topic.provider, "openai") as ProviderType,
+    provider: asString(
+      topic.provider,
+      DEFAULT_ASSESSMENT_PROVIDER,
+    ) as ProviderType,
     model: asString(params.model),
     params: modelParams(params),
   };
@@ -96,7 +95,12 @@ function prefilterConfig(
 
   const params = asRecord(topic.params);
   const referenced = params.submission
-    ? placeholders(asString(params.submission))
+    ? templatePlaceholders(
+        restoreAttachmentPlaceholders(
+          asString(params.submission),
+          attachmentsFrom(columns),
+        ),
+      )
     : Object.keys(columns);
   const isAttachment = (name: string) =>
     Boolean(columns[name]) && columns[name].type !== "text";
@@ -106,6 +110,7 @@ function prefilterConfig(
       columns: referenced.filter((name) => !isAttachment(name)),
       attachment_columns: referenced.filter(isAttachment),
       prompt: asString(params.instructions),
+      submission: asString(params.submission) || undefined,
     },
   };
 }
@@ -125,7 +130,10 @@ export function blobToVersionDetail(
     config_id: configId,
     version,
     commit_message: commitMessage,
-    provider: asString(assessment.provider, "openai") as ProviderType,
+    provider: asString(
+      assessment.provider,
+      DEFAULT_ASSESSMENT_PROVIDER,
+    ) as ProviderType,
     model: asString(params.model),
     params: modelParams(params),
     submission_id: null,
@@ -173,7 +181,7 @@ function referencedColumns(
 ): string[] {
   const topic = detail.prefilter_config?.topic_relevance;
   return [
-    ...placeholders(detail.prompt_template),
+    ...templatePlaceholders(detail.prompt_template),
     ...(topic?.columns ?? []),
     ...(topic?.attachment_columns ?? []),
   ];
@@ -206,6 +214,9 @@ export function versionDetailToBlob(
 
   if (topic) {
     const referenced = [...topic.columns, ...(topic.attachment_columns ?? [])];
+    const submission =
+      topic.submission ||
+      (referenced.length ? prefilterTemplate(referenced) : undefined);
     blob.pre_filters = {
       topic_relevance: {
         provider: detail.prefilter_model?.provider ?? detail.provider,
@@ -213,9 +224,7 @@ export function versionDetailToBlob(
           ...(detail.prefilter_model?.params ?? {}),
           model: detail.prefilter_model?.model ?? detail.model,
           instructions: topic.prompt,
-          ...(referenced.length
-            ? { submission: prefilterTemplate(referenced) }
-            : {}),
+          ...(submission ? { submission } : {}),
         },
       },
     };

@@ -1,6 +1,7 @@
 export { useAssessmentData } from "./useAssessmentData";
 export { useAssessmentHome } from "./useAssessmentHome";
 export { useAssessmentHomeData } from "./useAssessmentHomeData";
+export { useAsyncAction } from "./useAsyncAction";
 export { useConfigs } from "./useConfigs";
 export { useDebouncedValue } from "./useDebouncedValue";
 export { useInfiniteScroll } from "./useInfiniteScroll";

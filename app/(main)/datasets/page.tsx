@@ -17,8 +17,6 @@ import DatasetListing from "@/app/components/datasets/DatasetListing";
 import UploadDatasetModal from "@/app/components/datasets/UploadDatasetModal";
 import DeleteDatasetModal from "@/app/components/datasets/DeleteDatasetModal";
 
-export const DATASETS_STORAGE_KEY = "kaapi_datasets";
-
 const ITEMS_PER_PAGE = 10;
 
 export default function Datasets() {

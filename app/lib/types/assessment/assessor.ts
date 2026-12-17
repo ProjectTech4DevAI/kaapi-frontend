@@ -41,11 +41,9 @@ export interface ConfigParamDefinition {
   options?: string[];
 }
 
-export interface AssessmentModelConfig {
-  provider: ProviderType;
-  model_name: string;
-  config: Record<string, ConfigParamDefinition>;
-}
+export type AssessmentCatalog = Partial<
+  Record<ProviderType, Record<string, Record<string, ConfigParamDefinition>>>
+>;
 
 export type ModelOption = LabeledValue;
 
@@ -152,7 +150,7 @@ export interface AssessmentDataSource {
   listAssessments: (
     query?: ListAssessmentsQuery,
   ) => Promise<AssessmentSummary[]>;
-  createRun: (input: CreateRunInput) => Promise<AssessmentSummary>;
+  createRun: (input: CreateRunInput) => Promise<{ assessment_id: string }>;
   getRunResults: (target: ResultsTarget) => Promise<AssessmentResultsPayload>;
 }
 

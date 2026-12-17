@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useToast } from "@/app/hooks/useToast";
 import { useAssessmentData } from "@/app/hooks/useAssessmentData";
 import { useAssessmentDatasetStore } from "@/app/lib/store/assessment";
@@ -22,24 +22,46 @@ export function useAssessorVersionContext(): UseAssessorVersionContextResult {
     useState<AssessorVersionDetail | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
+  const request = useRef(0);
+  useEffect(
+    () => () => {
+      request.current++;
+    },
+    [],
+  );
+
   const load = useCallback(
     (
       context: WizardContext,
       onLoaded: (detail: AssessorVersionDetail) => void,
     ) => {
+      const id = ++request.current;
       setIsLoading(true);
       setVersionDetail(null);
       data
         .getAssessorVersion(context.configId, context.version)
         .then(async (detail) => {
-          setVersionDetail(detail);
+          if (id !== request.current) return;
           onLoaded(detail);
-          await selectLinkedSubmission(data, detail, setDataset);
+          setVersionDetail(detail);
+          try {
+            await selectLinkedSubmission(data, detail, (...args) => {
+              if (id === request.current) setDataset(...args);
+            });
+          } catch (caught) {
+            if (id === request.current)
+              toast.error(
+                getAsyncErrorMessage("load linked submission", caught),
+              );
+          }
         })
-        .catch((caught) =>
-          toast.error(getAsyncErrorMessage("load assessor version", caught)),
-        )
-        .finally(() => setIsLoading(false));
+        .catch((caught) => {
+          if (id === request.current)
+            toast.error(getAsyncErrorMessage("load assessor version", caught));
+        })
+        .finally(() => {
+          if (id === request.current) setIsLoading(false);
+        });
     },
     [data, setDataset, toast],
   );
@@ -48,7 +70,11 @@ export function useAssessorVersionContext(): UseAssessorVersionContextResult {
     setVersionDetail(detail);
   }, []);
 
-  const reset = useCallback(() => setVersionDetail(null), []);
+  const reset = useCallback(() => {
+    request.current++;
+    setIsLoading(false);
+    setVersionDetail(null);
+  }, []);
 
   return { versionDetail, isLoading, load, adopt, reset };
 }

@@ -1,6 +1,7 @@
 import { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 
 export interface SelectOption {
+  disabled?: boolean;
   value: string;
   label: string;
   group?: string;
@@ -69,4 +70,11 @@ export interface SplitPaneProps {
   right: ReactNode;
   defaultLeftPercent?: number;
   label?: string;
+}
+
+export interface SortSelectProps<T extends string> {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  ariaLabel: string;
 }

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { PlusIcon, SearchIcon } from "@/app/components/icons";
-import { Button } from "@/app/components/ui";
+import { Button, SortSelect } from "@/app/components/ui";
+import { HOME_SORT_OPTIONS } from "@/app/lib/assessment/constants";
 import AssessorRow from "./AssessorRow";
 import DeleteAssessorDialog from "./DeleteAssessorDialog";
 import type {
@@ -22,15 +23,15 @@ export default function AssessorsPanel({
   return (
     <HomePanel
       title="Assessors"
-      className="min-h-0 w-full flex-1 border-b border-border bg-bg-secondary lg:w-[52%] lg:max-w-[760px] lg:flex-none lg:border-r lg:border-b-0"
-      countLabel={`${assessors.length} assessor${assessors.length === 1 ? "" : "s"}`}
+      className="min-h-0 w-full flex-1 border-b border-border bg-bg-secondary lg:w-[46%] lg:flex-none lg:border-r lg:border-b-0"
+      countLabel={`${home.assessorTotal}`}
       cursor={{
         hasPrev: home.hasPrevAssessors,
         hasNext: home.hasNextAssessors,
         onPrev: home.showPrevAssessors,
         onNext: home.showNextAssessors,
       }}
-      headerActions={
+      banner={
         <>
           <div className="relative min-w-0 flex-1">
             <SearchIcon className="pointer-events-none absolute top-1/2 left-3 w-3.5 h-3.5 -translate-y-1/2 text-text-secondary" />
@@ -40,39 +41,29 @@ export default function AssessorsPanel({
               onChange={(event) => home.setAssessorSearch(event.target.value)}
               placeholder="Search assessors..."
               aria-label="Search assessors"
-              className="w-full rounded-full border border-border bg-bg-primary py-1.5 pr-3 pl-8 text-[13px] text-text-primary transition-colors placeholder:text-neutral-400 focus:border-accent-primary focus:outline-none"
+              className="h-9 w-full rounded-lg border border-border bg-bg-primary py-1.5 pr-3 pl-8 text-[13px] text-text-primary transition-colors placeholder:text-neutral-400 focus:border-accent-primary focus:outline-none"
             />
           </div>
-          <Button
-            size="sm"
-            className="shrink-0"
-            onClick={onNewAssessor}
-            title="Create a new assessor from scratch"
-          >
-            <PlusIcon className="w-3.5 h-3.5" />
-            New
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="shrink-0"
-            disabled={!selection}
-            onClick={onEditVersion}
-            title={
-              selection
-                ? `Edit v${selection.version} — saving creates the next version`
-                : "Select an assessor version on the left to edit it"
-            }
-          >
-            Edit
-          </Button>
+          <SortSelect
+            ariaLabel="Sort assessors by"
+            options={HOME_SORT_OPTIONS}
+            value={home.assessorSort}
+            onChange={home.setAssessorSort}
+          />
         </>
+      }
+      headerActions={
+        <Button size="sm" className="rounded-lg!" onClick={onNewAssessor}>
+          <PlusIcon className="size-3.5" /> New assessor
+        </Button>
       }
     >
       {assessors.map((assessor) => (
         <AssessorRow
           key={assessor.id}
           assessor={assessor}
+          onLoadVersions={home.loadVersions}
+          onEditVersion={onEditVersion}
           selection={selection}
           versions={home.versionsByAssessor[assessor.id]}
           isExpanded={home.expandedAssessorIds.has(assessor.id)}
@@ -100,7 +91,7 @@ export default function AssessorsPanel({
         >
           {home.assessorSearch
             ? "No assessors match your search."
-            : "No assessors yet — start with New."}
+            : "No assessors yet — start with New assessor."}
         </p>
       )}
 

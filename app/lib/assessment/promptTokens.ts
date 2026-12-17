@@ -2,12 +2,22 @@ import type {
   Attachment,
   PromptFieldType,
   PromptSegment,
-  PreviewBlock,
-  PreviewBlockType,
   PromptZones,
 } from "@/app/lib/types/assessment";
 
-export const TOKEN_RE = /@[A-Za-z_]\w*|\{[A-Za-z_]\w*\}|<[A-Za-z_]\w*>/g;
+import {
+  attachmentLabel,
+  restoreAttachmentPlaceholders,
+} from "@/app/lib/assessment/attachmentLabels";
+
+// Braces delimit full spreadsheet headers, including spaces and punctuation.
+export const PLACEHOLDER_RE = /\{(?![ \t]*"[^"\r\n]*"[ \t]*:)([^{}\r\n]+)\}/g;
+export const TOKEN_RE = new RegExp(
+  [/@[A-Za-z_]\w*/, PLACEHOLDER_RE, /<[A-Za-z_]\w*>/]
+    .map((pattern) => pattern.source)
+    .join("|"),
+  "g",
+);
 
 export const PROMPT_FIELD_TYPE_LABELS: Record<PromptFieldType, string> = {
   text: "Text",
@@ -15,6 +25,12 @@ export const PROMPT_FIELD_TYPE_LABELS: Record<PromptFieldType, string> = {
   pdf: "PDF (link)",
   video: "Video (link)",
 };
+
+export function templatePlaceholders(template: string): string[] {
+  return [
+    ...new Set([...template.matchAll(PLACEHOLDER_RE)].map((match) => match[1])),
+  ];
+}
 
 export function tokenName(raw: string): string {
   return raw.startsWith("@") ? raw.slice(1) : raw.slice(1, -1);
@@ -24,10 +40,16 @@ export function fieldTypeOf(
   fieldTypes: Record<string, PromptFieldType>,
   name: string,
 ): PromptFieldType {
-  return fieldTypes[name] ?? "text";
+  return Object.hasOwn(fieldTypes, name) ? fieldTypes[name] : "text";
 }
 
-export function canonicalToken(name: string, type: PromptFieldType): string {
+export function canonicalToken(
+  name: string,
+  type: PromptFieldType,
+  following = "",
+): string {
+  if (/^\w/.test(following) || !/^[A-Za-z_]\w*$/.test(name))
+    return "{" + name + "}";
   return type === "text" ? `@${name}` : `<${name}>`;
 }
 
@@ -73,71 +95,71 @@ export function rewriteToken(
   name: string,
   type: PromptFieldType,
 ): string {
-  const pattern = new RegExp(`(@${name}\\b|\\{${name}\\}|<${name}>)`, "g");
-  return text.replace(pattern, canonicalToken(name, type));
+  return text.replace(TOKEN_RE, (raw, _capture, offset) =>
+    tokenName(raw) === name
+      ? canonicalToken(name, type, text[offset + raw.length])
+      : raw,
+  );
 }
 
-const BLOCK_PREFIXES: { prefix: string; type: PreviewBlockType }[] = [
-  { prefix: "## ", type: "h2" },
-  { prefix: "# ", type: "h1" },
-  { prefix: "- ", type: "li" },
-];
+// Columns become links with a `chip:` scheme so they survive markdown
+// parsing (inside bold, lists, ...) and can be drawn as chips afterwards.
+export const CHIP_SCHEME = "chip:";
+const PREVIEW_VALUE_LIMIT = 260;
 
-function blockOf(line: string): { type: PreviewBlockType; body: string } {
-  const matched = BLOCK_PREFIXES.find(({ prefix }) => line.startsWith(prefix));
-  return matched
-    ? { type: matched.type, body: line.slice(matched.prefix.length) }
-    : { type: "p", body: line };
+const escapeMarkdown = (text: string): string =>
+  text.replace(/[\\`*_[\]<>~|]/g, "\\$&").replace(/\s*\n\s*/g, " ");
+
+function chipLink(label: string, kind: string, name = ""): string {
+  const target = encodeURIComponent(name).replace(/[()]/g, (paren) =>
+    paren === "(" ? "%28" : "%29",
+  );
+  return `[${escapeMarkdown(label)}](${CHIP_SCHEME}${kind}:${target})`;
 }
 
-export function buildPreviewBlocks(params: {
+function previewSegment(
+  segment: PromptSegment,
+  sampleRow: Record<string, string>,
+): string {
+  if (segment.kind === "plain" || !segment.name) return segment.text;
+  if (segment.kind === "attachment") {
+    return chipLink(segment.name, "attachment", segment.name);
+  }
+  if (segment.kind === "text") {
+    const value = sampleRow[segment.name];
+    if (value) {
+      const shown =
+        value.length > PREVIEW_VALUE_LIMIT
+          ? `${value.slice(0, PREVIEW_VALUE_LIMIT)}…`
+          : value;
+      return chipLink(shown, "text");
+    }
+  }
+  return chipLink(segment.text, "unknown");
+}
+
+// The prompt as the AI sees it: markdown with each column filled from row 1.
+export function buildPreviewMarkdown(params: {
   zones: PromptZones;
   columns: string[];
   fieldTypes: Record<string, PromptFieldType>;
   sampleRow: Record<string, string>;
-}): PreviewBlock[] {
+}): string {
   const { zones, columns, fieldTypes, sampleRow } = params;
-  const source: string[] = [];
-  if (zones.instructions.trim()) {
-    source.push("# Instructions", zones.instructions);
-  }
-  if (zones.submission.trim()) {
-    source.push("# Submission", zones.submission);
-  }
+  const sections: [string, string][] = [
+    ["Instructions", zones.instructions],
+    ["Submission", zones.submission],
+  ];
 
-  return source
-    .join("\n\n")
-    .split("\n")
-    .filter((line) => line.trim().length > 0)
-    .map((line) => {
-      const { type, body } = blockOf(line);
-      return {
-        type,
-        segments: resolveSegments(body, columns, fieldTypes, sampleRow),
-      };
-    });
-}
-
-const PREVIEW_VALUE_LIMIT = 260;
-
-function resolveSegments(
-  text: string,
-  columns: string[],
-  fieldTypes: Record<string, PromptFieldType>,
-  sampleRow: Record<string, string>,
-): PromptSegment[] {
-  return splitTokens(text, columns, fieldTypes).map((segment) => {
-    if (segment.kind !== "text" || !segment.name) return segment;
-    const value = sampleRow[segment.name];
-    if (!value) return { ...segment, kind: "unknown" };
-    return {
-      ...segment,
-      text:
-        value.length > PREVIEW_VALUE_LIMIT
-          ? `${value.slice(0, PREVIEW_VALUE_LIMIT)}…`
-          : value,
-    };
-  });
+  return sections
+    .filter(([, text]) => text.trim())
+    .map(([title, text]) => {
+      const body = splitTokens(text, columns, fieldTypes)
+        .map((segment) => previewSegment(segment, sampleRow))
+        .join("");
+      return `# ${title}\n\n${body}`;
+    })
+    .join("\n\n");
 }
 
 export function toWireTemplate(
@@ -152,7 +174,7 @@ export function toWireTemplate(
     if (type !== "text" && !attachments.some((item) => item.column === name)) {
       attachments.push({ column: name, type, format: "url" });
     }
-    return `{${name}}`;
+    return type === "text" ? `{${name}}` : attachmentLabel(name, type);
   });
 
   return { template, attachments };
@@ -163,10 +185,11 @@ export function fromWireTemplate(
   attachments: Attachment[],
 ): string {
   const byColumn = new Map(attachments.map((item) => [item.column, item.type]));
-  return template.replace(TOKEN_RE, (raw) => {
+  const wire = restoreAttachmentPlaceholders(template, attachments);
+  return wire.replace(TOKEN_RE, (raw, _capture, offset) => {
     const name = tokenName(raw);
     const type = byColumn.get(name);
-    return type && type !== "text" ? `<${name}>` : `@${name}`;
+    return canonicalToken(name, type ?? "text", wire[offset + raw.length]);
   });
 }
 

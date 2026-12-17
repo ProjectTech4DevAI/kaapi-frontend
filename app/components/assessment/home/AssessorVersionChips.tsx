@@ -18,17 +18,21 @@ export default function AssessorVersionChips({
   onSelectVersion,
   onToggleExpanded,
 }: AssessorVersionChipsProps) {
-  const recent = (versions ?? []).slice(0, chipCount);
-  const hiddenCount = (versions?.length ?? 0) - recent.length;
+  const recent = (versions ?? [])
+    .slice(0, chipCount)
+    .map((item) => item.version);
+  if (selectedVersion && !recent.includes(selectedVersion))
+    recent.push(selectedVersion);
+  const hiddenCount = Math.max(0, (versions?.length ?? 0) - recent.length);
   const expandTitle = isExpanded
     ? "Hide versions"
-    : versions
+    : hiddenCount
       ? `Show ${hiddenCount} older version${hiddenCount === 1 ? "" : "s"}`
       : "Show versions";
 
   return (
-    <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
-      {recent.map(({ version }) => (
+    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+      {recent.map((version) => (
         <button
           key={version}
           type="button"
@@ -46,10 +50,15 @@ export default function AssessorVersionChips({
         type="button"
         onClick={() => onToggleExpanded(assessor.id)}
         aria-expanded={isExpanded}
-        aria-label={`Show all versions of ${assessor.name}`}
+        aria-label={`${expandTitle} for ${assessor.name}`}
         title={expandTitle}
-        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-border bg-bg-primary text-text-secondary transition-colors hover:border-accent-muted hover:text-text-primary"
+        className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md text-xs font-medium text-accent-primary hover:underline"
       >
+        {isExpanded
+          ? "Hide versions"
+          : hiddenCount
+            ? `+${hiddenCount} more`
+            : "Versions"}
         <ChevronDownIcon
           className={`w-3 h-3 transition-transform ${isExpanded ? "rotate-180" : ""}`}
         />

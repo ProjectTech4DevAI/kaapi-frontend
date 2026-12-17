@@ -107,6 +107,7 @@ export default function ReviewSaveModal({
         <section className="flex flex-col gap-3 border-t border-border pt-4">
           <Field
             label="Assessor name"
+            disabled={Boolean(defaultName) || isSaving}
             value={name}
             onChange={setName}
             placeholder="e.g., SIM Idea Evaluation"
@@ -123,7 +124,12 @@ export default function ReviewSaveModal({
       </div>
 
       <div className="flex items-center justify-end gap-3 border-t border-border px-6 py-4">
-        <Button type="button" variant="outline" onClick={onClose}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={isSaving}
+          onClick={onClose}
+        >
           Cancel
         </Button>
         <Button
@@ -142,7 +148,10 @@ function referencedFields(
   draft: WizardDraft,
 ): { name: string; type: PromptFieldType; strict: boolean }[] {
   const names = new Set<string>();
-  [draft.prefilter, draft.assessment].forEach((zones) => {
+  const steps = draft.prefilterEnabled
+    ? [draft.prefilter, draft.assessment]
+    : [draft.assessment];
+  steps.forEach((zones) => {
     [zones.instructions, zones.submission].forEach((text) => {
       for (const match of text.matchAll(TOKEN_RE)) {
         names.add(tokenName(match[0]));

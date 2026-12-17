@@ -4,6 +4,7 @@ export type { ModelSchemaCacheState } from "@/app/lib/types/models";
 
 let cache: ModelSchemaCacheState = {
   schemas: [],
+  grouped: {},
   isLoaded: false,
   isLoading: false,
   error: null,

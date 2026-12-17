@@ -2,7 +2,7 @@
 
 import { Button, Select } from "@/app/components/ui";
 import { CloseIcon, TrashIcon } from "@/app/components/icons";
-import { SCHEMA_TYPE_OPTIONS } from "@/app/lib/assessment/constants";
+import { schemaTypeOptionsFor } from "@/app/lib/assessment/constants";
 import type {
   SchemaProperty,
   SchemaPropertyType,
@@ -63,7 +63,7 @@ export default function SchemaPropertyRow({
                     : [],
               }));
             }}
-            options={SCHEMA_TYPE_OPTIONS}
+            options={schemaTypeOptionsFor(property.type)}
             className="h-9 w-full cursor-pointer rounded-md border border-border bg-bg-primary px-2.5 py-1.5 text-sm text-text-primary outline-none focus:ring-1"
           />
         </div>

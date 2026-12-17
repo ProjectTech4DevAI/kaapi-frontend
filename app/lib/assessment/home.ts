@@ -2,11 +2,18 @@ import {
   RUN_FILTER_ALL,
   type AssessmentRun,
   type AssessorSummary,
+  type AssessorSelection,
   type HomeRunRow,
   type RunFilterValue,
   type StageProgress,
 } from "@/app/lib/types/assessment";
-import { getStageProgress, isActiveStatus } from "@/app/lib/assessment/results";
+import {
+  formatStatusLabel,
+  getStageProgress,
+  isActiveStatus,
+} from "@/app/lib/assessment/results";
+import { RUN_STATUS_FILTERS } from "@/app/lib/assessment/constants";
+import type { SelectOption } from "@/app/lib/types/ui";
 
 export const assessorFilterValue = (configId: string) => `a:${configId}`;
 export const versionFilterValue = (configId: string, version: number) =>
@@ -36,7 +43,7 @@ function stagesOf(assessment: AssessmentRun): StageProgress[] {
 function assessorFacts(assessor: AssessorSummary | undefined): {
   assessorName: string;
 } {
-  return { assessorName: assessor?.name ?? "Deleted assessor" };
+  return { assessorName: assessor?.name ?? "Unknown assessor" };
 }
 
 function toRunRow(
@@ -56,11 +63,32 @@ function toRunRow(
   };
 }
 
+export function buildRunStatusOptions(
+  assessments: AssessmentRun[],
+  current: string,
+): SelectOption[] {
+  const statuses = new Set<string>([
+    ...RUN_STATUS_FILTERS,
+    ...assessments.map((item) => item.status),
+    current,
+  ]);
+  return [
+    { value: "", label: "All statuses" },
+    ...[...statuses].filter(Boolean).map((value) => {
+      const label = formatStatusLabel(value);
+      return { value, label: label.charAt(0).toUpperCase() + label.slice(1) };
+    }),
+  ];
+}
+
 export function buildRunFilterOptions(
   assessors: AssessorSummary[],
   assessments: AssessmentRun[],
-): { value: string; label: string }[] {
-  const options = [{ value: RUN_FILTER_ALL, label: "All runs" }];
+  selection?: AssessorSelection | null,
+): SelectOption[] {
+  const options: SelectOption[] = [
+    { value: RUN_FILTER_ALL, label: "All runs" },
+  ];
 
   assessors.forEach((assessor) => {
     options.push({
@@ -68,13 +96,16 @@ export function buildRunFilterOptions(
       label: `${assessor.name} — all versions`,
     });
 
+    const selected =
+      selection?.configId === assessor.id ? [selection.version] : [];
     const versions = [
-      ...new Set(
-        assessments
+      ...new Set([
+        ...selected,
+        ...assessments
           .filter((run) => run.config?.id === assessor.id)
           .map((run) => run.config?.version)
           .filter((version): version is number => typeof version === "number"),
-      ),
+      ]),
     ].sort((left, right) => right - left);
 
     versions.forEach((version) => {

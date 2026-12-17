@@ -4,6 +4,7 @@ import {
   FeatureFlag,
   type FeatureFlagKey,
 } from "@/app/lib/constants";
+import { hasSessionCookie } from "@/app/lib/authCookie";
 
 const PUBLIC_ROUTES = new Set<string>([
   "/",
@@ -59,8 +60,7 @@ export function middleware(request: NextRequest) {
   const features = parseFeatures(
     request.cookies.get(COOKIE_KEYS.FEATURES)?.value,
   );
-  const hasApiKey = !!request.cookies.get(COOKIE_KEYS.API_KEY)?.value;
-  const isAuthenticated = hasApiKey || role === "superuser" || role === "user";
+  const isAuthenticated = hasSessionCookie(request);
   const isSuperuser = role === "superuser";
 
   if (

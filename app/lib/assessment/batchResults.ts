@@ -7,10 +7,10 @@ import {
   SCORE_OBJECT_KEYS,
   PREFILTER_DECISION_KEY,
   PREFILTER_REASONING_KEY,
+  ROW_ERROR_KEY,
 } from "@/app/lib/assessment/constants";
 import { isPlainObject } from "@/app/lib/utils";
 import type {
-  AssessmentDetail,
   BatchItemOutput,
   BatchResultRow,
   FlatResultRow,
@@ -83,10 +83,11 @@ function writePreFilter(target: FlatResultRow, output: BatchItemOutput): void {
 }
 
 function rowStatus(row: BatchResultRow): string {
-  if (row.error) return "error";
   if (row.output.pre_filter?.topic_relevance?.verdict === false)
     return "filtered";
-  return row.output.assessment == null ? "processing" : "assessed";
+  if (row.error) return "error";
+  if (row.output.assessment != null) return "assessed";
+  return row.settled ? "passed" : "processing";
 }
 
 export function flattenBatchRow(row: BatchResultRow): FlatResultRow {
@@ -95,11 +96,7 @@ export function flattenBatchRow(row: BatchResultRow): FlatResultRow {
   writeAssessment(flat, row.output);
 
   flat.row_index = row.row_index;
-  flat.error = row.error ?? null;
+  flat[ROW_ERROR_KEY] = row.error ?? null;
   flat.result_status = rowStatus(row);
   return flat;
-}
-
-export function flattenBatchDetail(detail: AssessmentDetail): FlatResultRow[] {
-  return detail.items.map(flattenBatchRow);
 }

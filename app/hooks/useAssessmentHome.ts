@@ -1,18 +1,24 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useAssessmentHomeData } from "@/app/hooks/useAssessmentHomeData";
 import {
   buildHomeRunRows,
   buildRunFilterOptions,
+  buildRunStatusOptions,
   matchesRunFilter,
   versionFilterValue,
 } from "@/app/lib/assessment/home";
-import { RUNS_PER_PAGE } from "@/app/lib/assessment/constants";
+import { sortHomeItems } from "@/app/lib/assessment/sort";
+import {
+  ASSESSORS_PER_PAGE,
+  RUNS_PER_PAGE,
+} from "@/app/lib/assessment/constants";
 import { paginate } from "@/app/lib/utils/assessment";
 import {
   RUN_FILTER_ALL,
   type AssessorSelection,
+  type HomeSort,
   type RunFilterValue,
   type UseAssessmentHomeResult,
 } from "@/app/lib/types/assessment";
@@ -27,6 +33,11 @@ export function useAssessmentHome(
   const [expandedAssessorIds, setExpandedAssessorIds] = useState<Set<string>>(
     new Set(),
   );
+  const [assessorPage, setAssessorPage] = useState(1);
+  const [assessorSearch, setAssessorSearch] = useState("");
+  const [assessorSort, setAssessorSort] = useState<HomeSort>("updated");
+  const [runStatus, setRunStatus] = useState("");
+  const [runSort, setRunSort] = useState<HomeSort>("newest");
   const [runPage, setRunPage] = useState(1);
   const [runFilter, setRunFilter] = useState<RunFilterValue>(
     initialSelection
@@ -34,15 +45,11 @@ export function useAssessmentHome(
       : RUN_FILTER_ALL,
   );
 
-  const {
-    assessors,
-    knownAssessors,
-    assessments,
-    versionsByAssessor,
-    loadVersions,
-  } = source;
+  const { assessors, assessments, versionsByAssessor, loadVersions } = source;
 
+  const selectionRequest = useRef(0);
   const applySelection = useCallback((next: AssessorSelection | null) => {
+    selectionRequest.current++;
     setSelection(next);
     setRunFilter(
       next ? versionFilterValue(next.configId, next.version) : RUN_FILTER_ALL,
@@ -56,11 +63,13 @@ export function useAssessmentHome(
         applySelection(null);
         return;
       }
+      const id = ++selectionRequest.current;
       const known = versionsByAssessor[configId];
       const resolve = known ? Promise.resolve(known) : loadVersions(configId);
       void resolve.then((versions) => {
         const latest = versions[0]?.version;
-        if (latest) applySelection({ configId, version: latest });
+        if (latest && id === selectionRequest.current)
+          applySelection({ configId, version: latest });
       });
     },
     [applySelection, loadVersions, selection, versionsByAssessor],
@@ -68,7 +77,12 @@ export function useAssessmentHome(
 
   const deleteAssessor = useCallback(
     async (configId: string) => {
-      await source.deleteAssessor(configId);
+      const id = selectionRequest.current;
+      if (
+        !(await source.deleteAssessor(configId)) ||
+        id !== selectionRequest.current
+      )
+        return;
       if (selection?.configId === configId) applySelection(null);
     },
     [applySelection, selection, source],
@@ -76,7 +90,12 @@ export function useAssessmentHome(
 
   const deleteAssessorVersion = useCallback(
     async (configId: string, version: number) => {
-      await source.deleteAssessorVersion(configId, version);
+      const id = selectionRequest.current;
+      if (
+        !(await source.deleteAssessorVersion(configId, version)) ||
+        id !== selectionRequest.current
+      )
+        return;
       if (selection?.configId === configId && selection.version === version) {
         applySelection(null);
       }
@@ -111,29 +130,68 @@ export function useAssessmentHome(
     setRunPage(1);
   }, []);
 
+  const assessorSlice = useMemo(() => {
+    const query = assessorSearch.trim().toLowerCase();
+    const matches = assessors.filter((item) =>
+      item.name.toLowerCase().includes(query),
+    );
+    return paginate(
+      sortHomeItems(matches, assessorSort),
+      assessorPage,
+      ASSESSORS_PER_PAGE,
+    );
+  }, [assessors, assessorSearch, assessorSort, assessorPage]);
+
   const runSlice = useMemo(() => {
-    const rows = buildHomeRunRows(assessments, knownAssessors)
-      .reverse()
-      .filter((row) => matchesRunFilter(row, runFilter));
+    const rows = buildHomeRunRows(
+      sortHomeItems(assessments, runSort),
+      assessors,
+    ).filter(
+      (row) =>
+        matchesRunFilter(row, runFilter) &&
+        (!runStatus || row.assessment.status === runStatus),
+    );
     return paginate(rows, runPage, RUNS_PER_PAGE);
-  }, [assessments, knownAssessors, runFilter, runPage]);
+  }, [assessments, assessors, runFilter, runPage, runSort, runStatus]);
 
   const runFilterOptions = useMemo(
-    () => buildRunFilterOptions(knownAssessors, assessments),
-    [assessments, knownAssessors],
+    () => buildRunFilterOptions(assessors, assessments, selection),
+    [assessments, assessors, selection],
   );
 
   return {
     isLoading: source.isLoading,
     error: source.error,
     refresh: source.refresh,
-    assessors,
-    hasPrevAssessors: source.hasPrevAssessors,
-    hasNextAssessors: source.hasNextAssessors,
-    showPrevAssessors: source.showPrevAssessors,
-    showNextAssessors: source.showNextAssessors,
-    assessorSearch: source.assessorSearch,
-    setAssessorSearch: source.setAssessorSearch,
+    assessors: assessorSlice.items,
+    selectedAssessor: assessors.find((item) => item.id === selection?.configId),
+    assessorTotal: assessorSlice.total,
+    loadVersions,
+    runStatus,
+    setRunStatus: (status) => {
+      setRunStatus(status);
+      setRunPage(1);
+    },
+    runStatusOptions: buildRunStatusOptions(assessments, runStatus),
+    hasPrevAssessors: assessorSlice.page > 1,
+    hasNextAssessors: assessorSlice.page < assessorSlice.pages,
+    showPrevAssessors: () => setAssessorPage(assessorSlice.page - 1),
+    showNextAssessors: () => setAssessorPage(assessorSlice.page + 1),
+    assessorSearch,
+    setAssessorSearch: (value) => {
+      setAssessorSearch(value);
+      setAssessorPage(1);
+    },
+    assessorSort,
+    setAssessorSort: (value) => {
+      setAssessorSort(value);
+      setAssessorPage(1);
+    },
+    runSort,
+    setRunSort: (value) => {
+      setRunSort(value);
+      setRunPage(1);
+    },
     expandedAssessorIds,
     toggleAssessorExpanded,
     versionsByAssessor,

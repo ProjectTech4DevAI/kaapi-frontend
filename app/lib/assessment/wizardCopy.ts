@@ -1,3 +1,4 @@
+import { hasSelectedModels } from "@/app/lib/data/assessmentModels";
 import { wizardEntryStep } from "@/app/lib/assessment/wizard";
 import type {
   AssessmentWizardStep,
@@ -32,11 +33,13 @@ export function wizardFooterState({
   if (step === 1) {
     return {
       showBack,
-      hint: hasSubmission
-        ? `Selected: ${submissionName}`
-        : "Select or upload a submission set",
+      hint: hasPendingUpload
+        ? "Create the uploaded submission first, or cancel it"
+        : hasSubmission
+          ? `Selected: ${submissionName}`
+          : "Select or upload a submission set",
       nextLabel: NEXT_LABELS[1],
-      nextDisabled: !hasSubmission,
+      nextDisabled: !hasSubmission || hasPendingUpload,
     };
   }
 
@@ -70,6 +73,13 @@ function assessmentStepFooter(
   wizard: UseAssessmentWizardResult,
 ): Omit<WizardFooterState, "showBack"> {
   const { flow, canSave, isDirty } = wizard;
+  if (!hasSelectedModels(wizard.draft.draft)) {
+    return {
+      hint: "Select a model for each enabled step",
+      nextLabel: NEXT_LABELS[3],
+      nextDisabled: true,
+    };
+  }
 
   if (flow === "run") {
     return isDirty

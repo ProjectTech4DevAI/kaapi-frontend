@@ -46,8 +46,11 @@ export default function ModelChip({
         <span className="text-[10px] tracking-wider uppercase opacity-75">
           Model
         </span>
-        <b className="font-mono text-[12.5px] font-semibold">
-          {selection.model}
+        <b
+          title={selection.model}
+          className="max-w-[min(220px,28vw)] truncate font-mono text-[12.5px] font-semibold"
+        >
+          {selection.model || "Select model"}
         </b>
         <ChevronDownIcon className="h-3 w-3" />
       </button>

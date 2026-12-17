@@ -7,6 +7,7 @@ import {
   ASSESSMENT_ZONE_COPY,
   ASSESSMENT_ZONE_MIN_HEIGHT,
 } from "@/app/lib/assessment/promptCopy";
+import { ASSESSMENT_PREVIEW_EXAMPLE } from "@/app/lib/assessment/previewExamples";
 import type { AssessmentStepProps } from "@/app/lib/types/assessment";
 
 export default function AssessmentStep({
@@ -27,6 +28,7 @@ export default function AssessmentStep({
       columns={columns}
       fieldTypes={fieldTypes}
       sampleRow={sampleRow}
+      previewExample={ASSESSMENT_PREVIEW_EXAMPLE}
     >
       <div>
         <h2 className="text-lg font-semibold text-text-primary">Assessment</h2>

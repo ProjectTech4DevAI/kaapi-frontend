@@ -12,21 +12,36 @@ export function useRunNameDraft(
   isRunStep: boolean,
 ): UseRunNameDraftResult {
   const data = useAssessmentData();
-  const [runName, setRunName] = useState("");
+  const [name, setName] = useState<{
+    context: WizardContext;
+    value: string;
+  } | null>(null);
+  const hasName = name?.context === context;
 
   useEffect(() => {
-    if (!isRunStep || !context) return;
+    if (!isRunStep || !context || hasName) return;
     let cancelled = false;
-    void data.listAssessments().then((runs) => {
-      const count = runs.filter(
-        (run) => run.config?.id === context.configId,
-      ).length;
-      if (!cancelled) setRunName(`${context.assessorName} — run ${count + 1}`);
-    });
+    void data
+      .listAssessments({ config_id: context.configId })
+      .then((runs) => {
+        if (!cancelled)
+          setName({
+            context,
+            value: `${context.assessorName} — run ${runs.length + 1}`,
+          });
+      })
+      .catch(() => {
+        // A suggested name is optional. Submission has its own fallback.
+      });
     return () => {
       cancelled = true;
     };
-  }, [context, data, isRunStep]);
+  }, [context, data, isRunStep, hasName]);
 
-  return { runName, setRunName };
+  return {
+    runName: hasName ? name.value : "",
+    setRunName: (value) => {
+      if (context) setName({ context, value });
+    },
+  };
 }

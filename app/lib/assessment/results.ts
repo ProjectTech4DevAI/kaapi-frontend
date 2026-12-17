@@ -1,5 +1,7 @@
 import type {
+  BatchCounts,
   ResultTone,
+  RunProgress,
   SpreadsheetCellEntry,
   SpreadsheetSnapshot,
   SpreadsheetStateEnvelope,
@@ -11,6 +13,7 @@ import {
   ACTIVE_ASSESSMENT_STATUSES,
   COMPLETED_ASSESSMENT_STATUSES,
   FAILED_ASSESSMENT_STATUSES,
+  RETRYABLE_ASSESSMENT_STATUSES,
   SPREADSHEET_STATE_SCHEMA_VERSION,
   SPREADSHEET_STATE_STORAGE_PREFIX,
   STAGE_LABELS,
@@ -57,6 +60,10 @@ export function isActiveStatus(status: string): boolean {
 
 export function isFailedStatus(status: string): boolean {
   return FAILED_ASSESSMENT_STATUSES.has(normalizeStatus(status));
+}
+
+export function isRetryableStatus(status: string): boolean {
+  return RETRYABLE_ASSESSMENT_STATUSES.has(normalizeStatus(status));
 }
 
 export function isCompletedStatus(status: string): boolean {
@@ -314,4 +321,24 @@ export function jsonResultsToTableData(
   );
 
   return { headers: nonEmptyKeys, rows };
+}
+
+export function runProgressLabel(
+  progress: RunProgress | null,
+  counts: BatchCounts | null,
+  isPolling: boolean,
+): string {
+  const parts: string[] = [];
+  if (isPolling && progress?.stage) {
+    const label = STAGE_LABELS[progress.stage] ?? progress.stage;
+    const state = (progress.stageStatus ?? "processing").toLowerCase();
+    parts.push(`${label} ${state}…`);
+  }
+  if (counts) {
+    if (counts.assessed) parts.push(`${counts.assessed} assessed`);
+    if (counts.filtered) parts.push(`${counts.filtered} filtered`);
+    if (counts.errors) parts.push(`${counts.errors} errors`);
+  }
+  if (progress?.error) parts.push(progress.error);
+  return parts.join(" · ");
 }

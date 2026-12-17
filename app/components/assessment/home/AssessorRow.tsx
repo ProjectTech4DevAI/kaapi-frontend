@@ -1,83 +1,147 @@
 "use client";
 
-import { TrashIcon } from "@/app/components/icons";
+import { EditIcon, TrashIcon } from "@/app/components/icons";
 import { formatRelativeTime } from "@/app/lib/utils";
+import { ASSESSOR_VERSION_CHIP_COUNT } from "@/app/lib/assessment/constants";
 import AssessorVersionChips from "./AssessorVersionChips";
 import AssessorVersionList from "./AssessorVersionList";
 import type { AssessorRowProps } from "@/app/lib/types/assessment";
 
-const CHIP_COUNT = 2;
-
-export default function AssessorRow({
+function AssessorActions({
   assessor,
-  selection,
   versions,
-  isExpanded,
-  deletingKey,
-  onSelectAssessor,
-  onSelectVersion,
-  onToggleExpanded,
+  selection,
+  onLoadVersions,
+  onEditVersion,
   onRequestDeleteAssessor,
-  onRequestDeleteVersion,
+  deletingKey,
 }: AssessorRowProps) {
-  const isCurrent = selection?.configId === assessor.id;
-  const selectedVersion = isCurrent ? (selection?.version ?? null) : null;
+  const version =
+    selection?.configId === assessor.id
+      ? selection.version
+      : versions?.[0]?.version;
+  return (
+    <details
+      className="relative shrink-0"
+      onToggle={({ currentTarget }) => {
+        if (!currentTarget.open) return;
+        if (!versions && !version) void onLoadVersions(assessor.id);
+        currentTarget
+          .querySelector("div")
+          ?.scrollIntoView({ block: "nearest" });
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget))
+          event.currentTarget.open = false;
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.currentTarget.open = false;
+          event.currentTarget.querySelector("summary")?.focus();
+        }
+      }}
+    >
+      <summary
+        aria-label={`Actions for ${assessor.name}`}
+        title="Edit or delete assessor"
+        className="flex h-6 w-8 cursor-pointer list-none items-center justify-center rounded-md text-xl text-text-secondary hover:bg-neutral-100 [&::-webkit-details-marker]:hidden"
+      >
+        ⋯
+      </summary>
+      <div
+        className="absolute right-0 z-10 mt-1 w-44 rounded-lg border border-border bg-bg-primary p-1 text-[13px] shadow-md"
+        onMouseDown={(event) => event.preventDefault()}
+      >
+        <button
+          type="button"
+          disabled={!version}
+          className="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-text-primary hover:bg-neutral-50 disabled:opacity-50"
+          onClick={() =>
+            version &&
+            onEditVersion({
+              configId: assessor.id,
+              version,
+              assessorName: assessor.name,
+            })
+          }
+        >
+          <EditIcon className="size-3.5" /> Edit{" "}
+          {version ? `v${version}` : "assessor"}
+        </button>
+        <button
+          type="button"
+          disabled={deletingKey === assessor.id}
+          className="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-status-error-text hover:bg-status-error-bg"
+          onClick={(event) => {
+            const menu = event.currentTarget.closest("details");
+            if (menu) menu.open = false;
+            onRequestDeleteAssessor(assessor);
+          }}
+        >
+          <TrashIcon className="size-3.5" /> Delete assessor
+        </button>
+      </div>
+    </details>
+  );
+}
+
+export default function AssessorRow(props: AssessorRowProps) {
+  const {
+    assessor,
+    selection,
+    versions,
+    isExpanded,
+    deletingKey,
+    onSelectAssessor,
+    onSelectVersion,
+    onToggleExpanded,
+    onRequestDeleteVersion,
+  } = props;
+  const selectedVersion =
+    selection?.configId === assessor.id ? selection.version : null;
 
   return (
-    <div
-      className={`rounded-lg border border-l-[3px] bg-bg-primary p-3.5 transition-shadow ${
-        isCurrent
-          ? "border-accent-primary border-l-accent-primary shadow-[0_0_0_1px_var(--color-accent-primary)]"
-          : "border-border border-l-accent-subtle hover:shadow-sm"
-      }`}
+    <article
+      className={`shrink-0 rounded-xl border px-4 py-3 transition-colors ${selectedVersion ? "border-accent-primary bg-accent-primary/5" : "border-border bg-bg-primary hover:border-accent-muted"}`}
     >
-      <div className="flex items-start gap-2.5">
+      <div className="flex items-start gap-2">
         <button
           type="button"
           onClick={() => onSelectAssessor(assessor.id)}
-          aria-pressed={isCurrent}
-          title="Select this assessor — its latest version is picked automatically"
+          aria-pressed={selectedVersion !== null}
+          title={`${assessor.name} · Select latest version`}
           className="min-w-0 flex-1 cursor-pointer text-left"
         >
-          <span className="block truncate text-sm font-semibold text-text-primary">
+          <span
+            className={`block truncate text-sm font-semibold leading-6 ${selectedVersion ? "text-accent-primary" : "text-text-primary"}`}
+          >
             {assessor.name}
           </span>
-          <span className="mt-0.5 block truncate text-xs text-text-secondary">
-            {assessor.description ?? "No description"}
-          </span>
-          <span className="mt-0.5 block truncate text-xs text-text-secondary">
-            Updated {formatRelativeTime(assessor.updated_at)}
-            {versions && (
-              <>
-                <span className="mx-1.5 text-border">·</span>
-                {versions.length} version{versions.length === 1 ? "" : "s"}
-              </>
-            )}
-          </span>
+          {assessor.description && (
+            <span
+              title={assessor.description}
+              className={`mt-0.5 block text-[13px] text-text-secondary ${isExpanded ? "break-words" : "truncate"}`}
+            >
+              {assessor.description}
+            </span>
+          )}
         </button>
-
+        <AssessorActions {...props} />
+      </div>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <AssessorVersionChips
           assessor={assessor}
           versions={versions}
-          chipCount={CHIP_COUNT}
+          chipCount={ASSESSOR_VERSION_CHIP_COUNT}
           selectedVersion={selectedVersion}
           isExpanded={isExpanded}
           onSelectVersion={onSelectVersion}
           onToggleExpanded={onToggleExpanded}
         />
-
-        <button
-          type="button"
-          disabled={deletingKey === assessor.id}
-          onClick={() => onRequestDeleteAssessor(assessor)}
-          aria-label={`Delete ${assessor.name}`}
-          title="Delete this assessor and all its versions"
-          className="mt-0.5 inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border bg-bg-primary text-text-secondary transition-colors hover:border-status-error hover:text-status-error-text disabled:cursor-default disabled:opacity-40"
-        >
-          <TrashIcon className="w-3 h-3" />
-        </button>
+        <span className="text-xs text-text-secondary">
+          Updated {formatRelativeTime(assessor.updated_at)}
+        </span>
       </div>
-
       {isExpanded && (
         <AssessorVersionList
           configId={assessor.id}
@@ -88,6 +152,6 @@ export default function AssessorRow({
           onRequestDeleteVersion={onRequestDeleteVersion}
         />
       )}
-    </div>
+    </article>
   );
 }

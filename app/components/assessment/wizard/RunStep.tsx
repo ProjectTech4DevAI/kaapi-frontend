@@ -75,7 +75,11 @@ export default function RunStep({ wizard, step }: RunStepProps) {
               aria-label="Submission set"
               value={step.selectedId}
               options={options}
-              placeholder={options.length ? undefined : "No submissions yet"}
+              placeholder={
+                options.length
+                  ? "Select a submission set"
+                  : "No submissions yet"
+              }
               onChange={(event) => void step.handleSelect(event.target.value)}
             />
             <Button
@@ -114,8 +118,7 @@ export default function RunStep({ wizard, step }: RunStepProps) {
                 isCreating={step.isCreating}
                 onCancel={() => setShowUpload(false)}
                 onCreate={async () => {
-                  await step.handleCreate();
-                  setShowUpload(false);
+                  if (await step.handleCreate()) setShowUpload(false);
                 }}
               />
             </div>
@@ -125,7 +128,9 @@ export default function RunStep({ wizard, step }: RunStepProps) {
         <section className="rounded-2xl border border-border bg-bg-primary p-5">
           <h3 className="text-sm font-semibold text-text-primary">Assessor</h3>
           <p className="mb-3 text-xs text-text-secondary">
-            Every row runs through the pre-filter, then this assessor version.
+            {wizard.versionDetail?.prefilter_config?.topic_relevance
+              ? "Every row runs through the pre-filter before assessment."
+              : "Every row runs through this assessor version."}
           </p>
           {wizard.context ? (
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-bg-secondary px-3 py-2.5">

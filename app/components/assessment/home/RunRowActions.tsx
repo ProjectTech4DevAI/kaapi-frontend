@@ -1,12 +1,17 @@
 "use client";
 
-import { EyeIcon } from "@/app/components/icons";
+import { ChevronRightIcon, RefreshIcon } from "@/app/components/icons";
 import { useAssessmentData } from "@/app/hooks";
+import { useRetryRun } from "@/app/hooks/useRetryRun";
+import { isRetryableStatus } from "@/app/lib/assessment/results";
 import { loadSubmissionInputs } from "@/app/lib/assessment/submissionInputs";
 import type {
   HomeRunRow,
   RunRowActionsProps,
 } from "@/app/lib/types/assessment";
+
+const ACTION_CLASSES =
+  "inline-flex h-6 cursor-pointer items-center gap-1 rounded text-xs font-medium text-accent-primary hover:underline";
 
 function resultsHref(row: HomeRunRow): string {
   const { assessment } = row;
@@ -16,8 +21,9 @@ function resultsHref(row: HomeRunRow): string {
   return `/assessment/results/${assessment.assessment_id}?${query}`;
 }
 
-export default function RunRowActions({ row }: RunRowActionsProps) {
+export default function RunRowActions({ row, onRetried }: RunRowActionsProps) {
   const data = useAssessmentData();
+  const { isRetrying, retry } = useRetryRun(row.assessment, onRetried);
   const href = resultsHref(row);
   const { submission_id: submissionId, total_items: totalItems } =
     row.assessment;
@@ -28,15 +34,30 @@ export default function RunRowActions({ row }: RunRowActionsProps) {
   };
 
   return (
-    <div className="mt-2.5 flex flex-wrap items-center justify-end gap-2">
+    <div className="flex items-center gap-4">
+      {isRetryableStatus(row.assessment.status) && (
+        <button
+          type="button"
+          onClick={() => void retry()}
+          disabled={isRetrying}
+          title="Run again with the same submission set and version"
+          className={`${ACTION_CLASSES} disabled:cursor-not-allowed disabled:opacity-50`}
+        >
+          <RefreshIcon
+            className={`size-3 ${isRetrying ? "animate-spin" : ""}`}
+          />
+          {isRetrying ? "Retrying…" : "Retry"}
+        </button>
+      )}
       <a
         href={href}
+        target="_blank"
+        rel="noopener noreferrer"
         onMouseEnter={prefetchInputs}
         onFocus={prefetchInputs}
-        className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border bg-bg-primary px-3 py-1.5 text-sm font-medium text-text-primary transition-colors hover:bg-neutral-50"
+        className={ACTION_CLASSES}
       >
-        <EyeIcon className="w-3.5 h-3.5" />
-        View results
+        View results <ChevronRightIcon className="size-3.5!" />
       </a>
     </div>
   );

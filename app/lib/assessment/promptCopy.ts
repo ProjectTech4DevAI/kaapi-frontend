@@ -12,7 +12,7 @@ export const PREFILTER_ZONE_COPY: Record<PromptZoneId, PromptZoneCopy> = {
   },
   submission: {
     label: "Submission",
-    hint: "Per submission row — type @ to reference submission columns · ? optional · * required",
+    hint: "Type @ to insert a column · Click a chip to edit its type or mark it required",
     placeholder: "Type @ to reference submission columns, e.g. @Problem",
   },
 };
@@ -26,8 +26,20 @@ export const ASSESSMENT_ZONE_COPY: Record<PromptZoneId, PromptZoneCopy> = {
   },
   submission: {
     label: "Submission",
-    hint: "Per submission row — type @ to reference submission columns · ? optional · * required",
+    hint: "Type @ to insert a column · Click a chip to edit its type or mark it required",
     placeholder:
       "Lay out one submission. Type @ to reference submission columns, e.g. @Problem",
   },
 };
+
+export const PREFILTER_GUIDE = {
+  title: "What is a pre-filter?",
+  summary:
+    "A quick Accept / Reject check that runs before the assessment — only accepted submissions get assessed.",
+  reasonsTitle: "Why use it?",
+  reasons: [
+    "Skips blank, spam, or off-topic submissions",
+    "Saves cost on submissions not worth assessing",
+    "Every rejection comes with a reason",
+  ],
+} as const;

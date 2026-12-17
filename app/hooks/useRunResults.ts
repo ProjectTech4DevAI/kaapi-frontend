@@ -24,6 +24,7 @@ import type {
   AssessmentStatusValue,
   BatchCounts,
   FlatResultRow,
+  RunProgress,
   OwnedValue,
   ResultsTarget,
   SubmissionInputs,
@@ -39,6 +40,8 @@ export function useRunResults(
   const [status, setStatus] = useState<AssessmentStatusValue | null>(null);
   const [counts, setCounts] = useState<BatchCounts | null>(null);
   const [totalItems, setTotalItems] = useState(0);
+  const [inputHeaders, setInputHeaders] = useState<string[]>([]);
+  const [progress, setProgress] = useState<RunProgress | null>(null);
   const [submissionId, setSubmissionId] = useState<string | null>(null);
   const [config, setConfig] = useState<AssessmentConfigRef | null>(null);
   const [inputs, setInputs] = useState<OwnedValue<SubmissionInputs> | null>(
@@ -73,6 +76,12 @@ export function useRunResults(
       setStatus(payload.status);
       setCounts(payload.counts);
       setTotalItems(payload.total_items);
+      setInputHeaders(payload.inputHeaders);
+      setProgress({
+        stage: payload.stage,
+        stageStatus: payload.stage_status,
+        error: payload.error,
+      });
       setSubmissionId(payload.submission_id);
       setConfig(payload.config);
       setError(null);
@@ -105,6 +114,8 @@ export function useRunResults(
     setStatus(null);
     setCounts(null);
     setTotalItems(0);
+    setInputHeaders([]);
+    setProgress(null);
     setSubmissionId(null);
     setConfig(null);
     warnedRef.current = false;
@@ -117,7 +128,9 @@ export function useRunResults(
   }, [assessmentId, load, targetKey]);
 
   useEffect(() => {
-    if (!submissionId) return;
+    // Rows already carry their input columns when the run's input file was
+    // readable; the submission preview is only the fallback for old uploads.
+    if (!submissionId || inputHeaders.length > 0) return;
     let cancelled = false;
 
     void loadSubmissionInputs(data, submissionId, totalItems)
@@ -131,7 +144,7 @@ export function useRunResults(
     return () => {
       cancelled = true;
     };
-  }, [data, submissionId, totalItems]);
+  }, [data, inputHeaders, submissionId, totalItems]);
 
   useEffect(() => {
     if (!config?.id || !configKey) return;
@@ -167,9 +180,12 @@ export function useRunResults(
     () =>
       jsonResultsToTableData(joined, {
         rowLimit: SPREADSHEET_PREVIEW_ROW_LIMIT,
-        columnOrder: buildColumnOrder(ownInputs?.headers ?? [], ownSchema),
+        columnOrder: buildColumnOrder(
+          inputHeaders.length > 0 ? inputHeaders : (ownInputs?.headers ?? []),
+          ownSchema,
+        ),
       }),
-    [joined, ownInputs, ownSchema],
+    [joined, inputHeaders, ownInputs, ownSchema],
   );
 
   const isPolling =
@@ -184,6 +200,7 @@ export function useRunResults(
     rows: table.rows,
     status,
     counts,
+    progress,
     totalItems,
     isPolling,
     isLoading,

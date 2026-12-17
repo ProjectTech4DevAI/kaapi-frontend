@@ -31,25 +31,15 @@ export function previewToInputs(
   return { headers, records };
 }
 
-function rowIndexOffset(rows: Record<string, unknown>[]): number {
-  let lowest = Number.POSITIVE_INFINITY;
-  for (const row of rows) {
-    const index = row.row_index;
-    if (typeof index === "number" && index < lowest) lowest = index;
-  }
-  return Number.isFinite(lowest) ? Math.max(0, lowest) : 0;
-}
-
 export function mergeSubmissionInputs(
   rows: Record<string, unknown>[],
   inputs: SubmissionInputs,
 ): Record<string, unknown>[] {
   if (inputs.records.length === 0) return rows;
-  const offset = rowIndexOffset(rows);
 
   return rows.map((row) => {
     const index = typeof row.row_index === "number" ? row.row_index : -1;
-    const source = index < 0 ? undefined : inputs.records[index - offset];
+    const source = index < 0 ? undefined : inputs.records[index];
     if (!source) return row;
 
     const merged: Record<string, unknown> = { ...source };

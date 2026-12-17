@@ -16,18 +16,24 @@ export default function Stepper({
   leading,
   trailing,
 }: StepperProps) {
+  const isHome = currentStep === 0;
   return (
-    <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-bg-primary px-6">
+    <nav
+      aria-label="Assessment steps"
+      className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-bg-primary px-6"
+    >
       {leading}
 
-      {onHome && (
+      {(isHome || onHome) && (
         <>
           <button
             type="button"
             onClick={onHome}
             title="Assessment home"
             aria-label="Assessment home"
-            className="inline-flex h-[34px] w-[34px] shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-bg-primary text-text-secondary transition-colors hover:border-accent-primary hover:bg-accent-primary/5 hover:text-accent-primary"
+            aria-current={isHome ? "step" : undefined}
+            disabled={isHome}
+            className={`inline-flex size-[34px] shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-accent-primary focus-visible:ring-offset-2 ${isHome ? "border-accent-primary bg-accent-primary text-white" : "cursor-pointer border-accent-primary/40 bg-bg-primary text-accent-primary hover:border-accent-primary hover:bg-accent-primary/5"}`}
           >
             <HomeIcon className="w-4 h-4" />
           </button>
@@ -62,11 +68,12 @@ export default function Stepper({
                 variant="outline"
                 size="sm"
                 onClick={() => state.isClickable && onStepClick(step.id)}
+                aria-current={state.isActive ? "step" : undefined}
                 disabled={!state.isClickable}
-                className={`rounded-full! px-3! py-1.5! text-left! text-xs! whitespace-nowrap ${stepPillClasses(
+                className={`focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-primary rounded-full! px-3! py-1.5! text-left! text-xs! whitespace-nowrap ${stepPillClasses(
                   state,
                 )} ${
-                  state.isClickable
+                  state.isClickable || state.isActive
                     ? "opacity-100"
                     : "cursor-default opacity-50"
                 }`}
@@ -86,6 +93,6 @@ export default function Stepper({
       </div>
 
       {trailing}
-    </div>
+    </nav>
   );
 }

@@ -13,6 +13,7 @@ export { default as CopyIcon } from "./common/CopyIcon";
 export { default as EyeIcon } from "./common/EyeIcon";
 export { default as EyeOffIcon } from "./common/EyeOffIcon";
 export { default as RefreshIcon } from "./common/RefreshIcon";
+export { default as SortIcon } from "./common/SortIcon";
 export { default as GearIcon } from "./common/GearIcon";
 export { default as WarningTriangleIcon } from "./common/WarningTriangleIcon";
 export { default as PlusIcon } from "./common/PlusIcon";

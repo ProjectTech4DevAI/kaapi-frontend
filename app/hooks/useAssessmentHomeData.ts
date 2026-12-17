@@ -5,11 +5,8 @@ import { useToast } from "@/app/hooks/useToast";
 import { useAssessmentData } from "@/app/hooks/useAssessmentData";
 import { useAssessmentFeatureGuard } from "@/app/hooks/useAssessmentFeatureGuard";
 import { useVisiblePolling } from "@/app/hooks/useVisiblePolling";
-import {
-  ASSESSORS_PER_PAGE,
-  ASSESSOR_SEARCH_DEBOUNCE_MS,
-  RESULTS_POLL_INTERVAL_MS,
-} from "@/app/lib/assessment/constants";
+import { RESULTS_POLL_INTERVAL_MS } from "@/app/lib/assessment/constants";
+import { loadAssessorSummaries } from "@/app/lib/assessment/sort";
 import { getAsyncErrorMessage } from "@/app/lib/assessment/results";
 import type {
   AssessmentRun,
@@ -24,57 +21,49 @@ export function useAssessmentHomeData(): UseAssessmentHomeDataResult {
   const { guard } = useAssessmentFeatureGuard();
 
   const [assessors, setAssessors] = useState<AssessorSummary[]>([]);
-  const [assessorIndex, setAssessorIndex] = useState<
-    Record<string, AssessorSummary>
-  >({});
-  const [assessorSkip, setAssessorSkip] = useState(0);
-  const [hasNextAssessors, setHasNextAssessors] = useState(false);
-  const [assessorSearch, setAssessorSearch] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
   const [assessments, setAssessments] = useState<AssessmentRun[]>([]);
   const [versionsByAssessor, setVersionsByAssessor] = useState<
     Record<string, AssessorVersion[]>
   >({});
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [runError, setRunError] = useState<string | null>(null);
+  const [assessorError, setAssessorError] = useState<string | null>(null);
+  const assessorRequest = useRef(0);
+  const runRequest = useRef(0);
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
   const isMountedRef = useRef(true);
 
   const loadAssessments = useCallback(async () => {
+    const id = ++runRequest.current;
     try {
       const next = await data.listAssessments();
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current || id !== runRequest.current) return;
       setAssessments(next);
-      setError(null);
+      setRunError(null);
     } catch (caught) {
       if (guard(caught)) return;
       if (isMountedRef.current) {
-        setError(getAsyncErrorMessage("load assessments", caught));
+        if (id === runRequest.current)
+          setRunError(getAsyncErrorMessage("load assessments", caught));
       }
     }
   }, [data, guard]);
 
   const loadAssessors = useCallback(async () => {
+    const id = ++assessorRequest.current;
     try {
-      const page = await data.listAssessors({
-        skip: assessorSkip,
-        limit: ASSESSORS_PER_PAGE,
-        search: searchTerm,
-      });
-      if (!isMountedRef.current) return;
-      setAssessors(page.items);
-      setHasNextAssessors(page.hasMore);
-      setAssessorIndex((current) => ({
-        ...current,
-        ...Object.fromEntries(page.items.map((item) => [item.id, item])),
-      }));
+      const items = await loadAssessorSummaries(data);
+      if (!isMountedRef.current || id !== assessorRequest.current) return;
+      setAssessorError(null);
+      setAssessors(items);
     } catch (caught) {
       if (guard(caught)) return;
       if (isMountedRef.current) {
-        setError(getAsyncErrorMessage("load assessors", caught));
+        if (id === assessorRequest.current)
+          setAssessorError(getAsyncErrorMessage("load assessors", caught));
       }
     }
-  }, [assessorSkip, data, guard, searchTerm]);
+  }, [data, guard]);
 
   const refresh = useCallback(async () => {
     await Promise.all([loadAssessors(), loadAssessments()]);
@@ -106,11 +95,13 @@ export function useAssessmentHomeData(): UseAssessmentHomeDataResult {
       try {
         await data.deleteAssessor(configId);
         setVersionsByAssessor(({ [configId]: _dropped, ...rest }) => rest);
-        setAssessorIndex(({ [configId]: _gone, ...rest }) => rest);
+        setAssessors((items) => items.filter((item) => item.id !== configId));
         await loadAssessors();
         toast.success("Assessor deleted");
+        return true;
       } catch (caught) {
         toast.error(getAsyncErrorMessage("delete assessor", caught));
+        return false;
       } finally {
         if (isMountedRef.current) setDeletingKey(null);
       }
@@ -125,8 +116,10 @@ export function useAssessmentHomeData(): UseAssessmentHomeDataResult {
         await data.deleteAssessorVersion(configId, version);
         await loadVersions(configId);
         toast.success(`Version v${version} deleted`);
+        return true;
       } catch (caught) {
         toast.error(getAsyncErrorMessage("delete version", caught));
+        return false;
       } finally {
         if (isMountedRef.current) setDeletingKey(null);
       }
@@ -134,50 +127,18 @@ export function useAssessmentHomeData(): UseAssessmentHomeDataResult {
     [data, loadVersions, toast],
   );
 
-  const changeSearch = useCallback((value: string) => {
-    setAssessorSearch(value);
-    setAssessorSkip(0);
-  }, []);
-
-  useEffect(() => {
-    const timer = setTimeout(
-      () => setSearchTerm(assessorSearch),
-      ASSESSOR_SEARCH_DEBOUNCE_MS,
-    );
-    return () => clearTimeout(timer);
-  }, [assessorSearch]);
-
-  useEffect(() => {
-    void loadAssessors();
-  }, [loadAssessors]);
-
   useEffect(() => {
     isMountedRef.current = true;
-    void loadAssessments().finally(() => {
-      if (isMountedRef.current) setIsLoading(false);
-    });
+    void refresh();
     return () => {
       isMountedRef.current = false;
     };
-  }, [loadAssessments]);
+  }, [refresh]);
 
   useVisiblePolling(loadAssessments, RESULTS_POLL_INTERVAL_MS);
 
   return {
     assessors,
-    knownAssessors: Object.values(assessorIndex),
-    hasPrevAssessors: assessorSkip > 0,
-    hasNextAssessors,
-    showPrevAssessors: useCallback(
-      () => setAssessorSkip((skip) => Math.max(0, skip - ASSESSORS_PER_PAGE)),
-      [],
-    ),
-    showNextAssessors: useCallback(
-      () => setAssessorSkip((skip) => skip + ASSESSORS_PER_PAGE),
-      [],
-    ),
-    assessorSearch,
-    setAssessorSearch: changeSearch,
     assessments,
     versionsByAssessor,
     loadVersions,
@@ -185,7 +146,7 @@ export function useAssessmentHomeData(): UseAssessmentHomeDataResult {
     deleteAssessorVersion,
     deletingKey,
     isLoading,
-    error,
+    error: assessorError ?? runError,
     refresh,
   };
 }

@@ -1,6 +1,11 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import { useAssessmentModels } from "@/app/hooks/useAssessmentModels";
+import {
+  modelSelection,
+  hasSelectedModels,
+} from "@/app/lib/data/assessmentModels";
 import { useAssessorSave } from "@/app/hooks/useAssessorSave";
 import {
   draftFromVersion,
@@ -14,15 +19,6 @@ import type {
   UseVersionSaveFlowResult,
 } from "@/app/lib/types/assessment";
 
-function baselineOf(detail: AssessorVersionDetail | null): string {
-  return detail
-    ? serializeDraft(
-        draftFromVersion(detail),
-        String(detail.submission_id ?? ""),
-      )
-    : serializeDraft(emptyDraft(), "");
-}
-
 export function useVersionSaveFlow({
   draft,
   submissionId,
@@ -31,22 +27,30 @@ export function useVersionSaveFlow({
   onSaved,
 }: UseVersionSaveFlowParams): UseVersionSaveFlowResult {
   const { isSaving, save } = useAssessorSave();
-  const [baseline, setBaseline] = useState(() => baselineOf(null));
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const { catalog } = useAssessmentModels();
+  const initial = useMemo(() => {
+    const blank = emptyDraft();
+    blank.models.assessment = modelSelection(catalog);
+    return serializeDraft(blank);
+  }, [catalog]);
   const [isReviewOpen, setIsReviewOpen] = useState(false);
   const [savedTitle, setSavedTitle] = useState<string | null>(null);
   const isDirty = useMemo(
-    () => serializeDraft(draft, submissionId) !== baseline,
-    [baseline, draft, submissionId],
+    () => serializeDraft(draft) !== (baseline ?? initial),
+    [baseline, draft, initial],
   );
 
   const rebaseline = useCallback((detail: AssessorVersionDetail | null) => {
-    setBaseline(baselineOf(detail));
+    setBaseline(detail ? serializeDraft(draftFromVersion(detail)) : null);
     setSavedTitle(null);
     setIsReviewOpen(false);
   }, []);
 
+  const ready = hasSelectedModels(draft);
   const saveVersion = useCallback(
     async (name: string, commitMessage: string) => {
+      if (!ready) return;
       const saved = await save({
         draft,
         submissionId,
@@ -58,7 +62,7 @@ export function useVersionSaveFlow({
       if (!saved) return;
 
       setIsReviewOpen(false);
-      setBaseline(baselineOf(saved.detail));
+      setBaseline(serializeDraft(draft));
       setSavedTitle(`Assessor "${name}" saved as v${saved.version}`);
       onSaved(
         {
@@ -69,12 +73,12 @@ export function useVersionSaveFlow({
         saved.detail,
       );
     },
-    [context, draft, onSaved, save, submissionColumns, submissionId],
+    [context, draft, onSaved, ready, save, submissionColumns, submissionId],
   );
 
   return {
     isDirty,
-    canSave: context ? isDirty : hasAssessmentContent(draft),
+    canSave: ready && (context ? isDirty : hasAssessmentContent(draft)),
     isSaving,
     isReviewOpen,
     savedTitle,

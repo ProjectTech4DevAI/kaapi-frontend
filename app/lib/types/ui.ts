@@ -1,6 +1,7 @@
 import { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 
 export interface SelectOption {
+  disabled?: boolean;
   value: string;
   label: string;
   group?: string;

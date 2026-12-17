@@ -13,6 +13,7 @@ export default function EditorStepLayout({
   fieldTypes,
   sampleRow,
   previewDisabledNote,
+  previewExample,
 }: EditorStepLayoutProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
@@ -43,6 +44,7 @@ export default function EditorStepLayout({
           fieldTypes={fieldTypes}
           sampleRow={sampleRow}
           disabledNote={previewDisabledNote}
+          example={previewExample}
         />
       }
     />

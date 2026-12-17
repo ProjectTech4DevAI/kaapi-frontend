@@ -7,6 +7,8 @@ import {
   PREFILTER_ZONE_COPY,
   PREFILTER_ZONE_MIN_HEIGHT,
 } from "@/app/lib/assessment/promptCopy";
+import { PREFILTER_PREVIEW_EXAMPLE } from "@/app/lib/assessment/previewExamples";
+import PrefilterGuide from "./PrefilterGuide";
 import type { PrefilterStepProps } from "@/app/lib/types/assessment";
 
 export default function PrefilterStep({
@@ -32,16 +34,19 @@ export default function PrefilterStep({
           ? undefined
           : "Pre-filter is off — every submission goes straight to the assessment."
       }
+      previewExample={PREFILTER_PREVIEW_EXAMPLE}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-text-primary">
             Pre-filter
           </h2>
-          <p className="mt-0.5 text-[13px] text-text-secondary">
-            Optional relevance check — rejected submissions never reach the
-            assessment.
-          </p>
+          {enabled && (
+            <p className="mt-0.5 text-[13px] text-text-secondary">
+              Optional relevance check — rejected submissions never reach the
+              assessment.
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <span className="text-xs text-text-secondary">
@@ -54,6 +59,8 @@ export default function PrefilterStep({
           />
         </div>
       </div>
+
+      {!enabled && <PrefilterGuide />}
 
       {enabled && (
         <>

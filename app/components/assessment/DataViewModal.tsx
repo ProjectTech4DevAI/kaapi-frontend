@@ -65,7 +65,8 @@ export default function DataViewModal({
               {headers.map((header, i) => (
                 <th
                   key={i}
-                  className="sticky top-0 z-10 w-40 min-w-[10rem] max-w-[10rem] bg-neutral-50 px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide whitespace-normal break-words text-neutral-500"
+                  title={header}
+                  className="sticky top-0 z-10 h-11 w-40 min-w-[10rem] max-w-[10rem] truncate bg-neutral-50 px-4 py-2.5 text-left align-middle text-sm font-semibold uppercase tracking-wide whitespace-nowrap text-neutral-500"
                 >
                   {header}
                 </th>

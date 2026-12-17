@@ -18,6 +18,7 @@ export default function WizardFooter({
         type="button"
         variant="outline"
         onClick={onBack}
+        disabled={isBusy}
         className={showBack ? "" : "invisible"}
       >
         ‹ Back

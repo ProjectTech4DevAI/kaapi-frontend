@@ -4,12 +4,12 @@ import { LoaderBox } from "@/app/components/ui";
 import Stepper from "@/app/components/assessment/Stepper";
 import { ASSESSMENT_WIZARD_STEPS } from "@/app/lib/assessment/constants";
 import { useAssessmentHome } from "@/app/hooks";
+import { useResponsiveSidebar } from "@/app/hooks/useResponsiveSidebar";
 import AssessorsPanel from "./AssessorsPanel";
 import RunsPanel from "./RunsPanel";
-import type { HomeViewProps, WizardContext } from "@/app/lib/types/assessment";
+import type { HomeViewProps } from "@/app/lib/types/assessment";
 
 const NO_COMPLETED_STEPS = new Set<number>();
-const NO_STEP_CLICK = () => {};
 
 export default function HomeView({
   initialSelection,
@@ -17,24 +17,17 @@ export default function HomeView({
   onEditVersion,
   onNewRun,
 }: HomeViewProps) {
+  useResponsiveSidebar();
+
   const home = useAssessmentHome(initialSelection);
   const { selection } = home;
 
-  const contextForSelection = (): WizardContext | null => {
-    if (!selection) return null;
-    const assessor = home.assessors.find(
-      (item) => item.id === selection.configId,
-    );
-    return {
-      configId: selection.configId,
-      version: selection.version,
-      assessorName: assessor?.name ?? "Assessor",
-    };
-  };
-
-  const openWith = (open: (context: WizardContext) => void) => () => {
-    const context = contextForSelection();
-    if (context) open(context);
+  const startRun = () => {
+    if (selection)
+      onNewRun({
+        ...selection,
+        assessorName: home.selectedAssessor?.name ?? "Assessor",
+      });
   };
 
   return (
@@ -43,12 +36,11 @@ export default function HomeView({
         steps={ASSESSMENT_WIZARD_STEPS}
         currentStep={0}
         completedSteps={NO_COMPLETED_STEPS}
-        onStepClick={NO_STEP_CLICK}
-        locked
-        onHome={() => {}}
+        isStepAllowed={(step) => step === 1}
+        onStepClick={onNewAssessor}
         trailing={
           <span className="hidden shrink-0 text-xs text-text-secondary xl:block">
-            Start with “New”, or select a version to edit or run
+            Start with Submission or select a version to edit or run
           </span>
         }
       />
@@ -71,9 +63,9 @@ export default function HomeView({
           <AssessorsPanel
             home={home}
             onNewAssessor={onNewAssessor}
-            onEditVersion={openWith(onEditVersion)}
+            onEditVersion={onEditVersion}
           />
-          <RunsPanel home={home} onNewRun={openWith(onNewRun)} />
+          <RunsPanel home={home} onNewRun={startRun} />
         </div>
       )}
     </div>

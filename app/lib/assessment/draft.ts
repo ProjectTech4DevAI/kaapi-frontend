@@ -1,13 +1,11 @@
 import {
   fieldTypesFromAttachments,
   fromWireTemplate,
+  templatePlaceholders,
   toWireTemplate,
 } from "@/app/lib/assessment/promptTokens";
+import { DEFAULT_ASSESSMENT_PROVIDER } from "@/app/lib/data/assessmentModels";
 import { fromJsonSchema } from "@/app/lib/utils/outputSchema";
-import {
-  buildDefaultParams,
-  getDefaultModelForProvider,
-} from "@/app/lib/data/assessmentModels";
 import { schemaToJsonSchema } from "@/app/lib/utils/assessment";
 import type {
   AssessorModelSelection,
@@ -16,18 +14,10 @@ import type {
   SaveAssessorVersionInput,
   WizardDraft,
 } from "@/app/lib/types/assessment";
-import type { ProviderType } from "@/app/lib/types/configs";
 
 const EMPTY_ZONES: PromptZones = { instructions: "", submission: "" };
-const DEFAULT_PROVIDER: ProviderType = "openai";
-
-export function defaultModel(): AssessorModelSelection {
-  const model = getDefaultModelForProvider(DEFAULT_PROVIDER);
-  return {
-    provider: DEFAULT_PROVIDER,
-    model,
-    params: buildDefaultParams(model),
-  };
+function defaultModel(): AssessorModelSelection {
+  return { provider: DEFAULT_ASSESSMENT_PROVIDER, model: "", params: {} };
 }
 
 export function emptyDraft(): WizardDraft {
@@ -50,9 +40,16 @@ export function draftFromVersion(detail: AssessorVersionDetail): WizardDraft {
     prefilterEnabled: Boolean(relevance),
     prefilter: {
       instructions: relevance?.prompt ?? "",
-      submission: (relevance?.columns ?? [])
-        .map((column) => `${column}: @${column}`)
-        .join("\n"),
+      submission: fromWireTemplate(
+        relevance?.submission ??
+          [
+            ...(relevance?.columns ?? []),
+            ...(relevance?.attachment_columns ?? []),
+          ]
+            .map((column) => `${column}: {${column}}`)
+            .join("\n"),
+        detail.attachments,
+      ),
     },
     assessment: {
       instructions: detail.system_instruction,
@@ -86,29 +83,18 @@ export function strictColumns(fieldStrict: Record<string, boolean>): string[] {
     .sort();
 }
 
-export function serializeDraft(
-  draft: WizardDraft,
-  submissionId: string,
-): string {
+export function serializeDraft(draft: WizardDraft): string {
   return JSON.stringify({
-    submissionId,
     prefilterEnabled: draft.prefilterEnabled,
-    prefilter: {
-      instructions: normalizeWhitespace(draft.prefilter.instructions),
-      submission: normalizeWhitespace(draft.prefilter.submission),
-    },
-    assessment: {
-      instructions: normalizeWhitespace(draft.assessment.instructions),
-      submission: normalizeWhitespace(draft.assessment.submission),
-    },
+    prefilter: draft.prefilterEnabled ? draft.prefilter : null,
+    assessment: draft.assessment,
     fieldTypes: Object.entries(draft.fieldTypes)
       .filter(([, type]) => type !== "text")
       .sort(),
     strict: strictColumns(draft.fieldStrict),
-    schema: draft.outputSchema
-      .filter((field) => field.name.trim())
-      .map((field) => [field.name.trim(), field.type, field.isArray]),
-    models: draft.models,
+    schema: schemaToJsonSchema(draft.outputSchema),
+    assessmentModel: draft.models.assessment,
+    prefilterModel: draft.prefilterEnabled ? draft.models.prefilter : null,
   });
 }
 
@@ -155,12 +141,24 @@ export function draftToVersionInput(params: {
     submission_id: submissionId || null,
     system_instruction: draft.assessment.instructions,
     prompt_template: template,
-    attachments,
+    attachments: draft.prefilterEnabled
+      ? [
+          ...attachments,
+          ...prefilter.attachments.filter(
+            (item) =>
+              !attachments.some((other) => other.column === item.column),
+          ),
+        ]
+      : attachments,
     strict_columns: strictColumns(draft.fieldStrict),
     prefilter_config: draft.prefilterEnabled
       ? {
           topic_relevance: {
-            columns: prefilterColumns(prefilter.template),
+            submission: prefilter.template,
+            columns: templatePlaceholders(prefilter.template).filter(
+              (name) =>
+                !prefilter.attachments.some((item) => item.column === name),
+            ),
             attachment_columns: prefilter.attachments.map(
               (item) => item.column,
             ),
@@ -174,12 +172,6 @@ export function draftToVersionInput(params: {
       unknown
     > | null,
   };
-}
-
-function prefilterColumns(template: string): string[] {
-  return [
-    ...new Set([...template.matchAll(/\{([A-Za-z_]\w*)\}/g)].map((m) => m[1])),
-  ];
 }
 
 export function versionDetailFrom(

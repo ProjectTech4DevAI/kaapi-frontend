@@ -1,3 +1,4 @@
+import type { SelectOption } from "@/app/lib/types/ui";
 import type { ReactNode } from "react";
 import type {
   AssessmentStatusValue,
@@ -23,10 +24,7 @@ export interface PipelineConfig {
 }
 
 export type StageProgressStatus =
-  | "completed"
-  | "processing"
-  | "pending"
-  | "failed";
+  "completed" | "processing" | "pending" | "failed";
 
 export interface StageProgress {
   stage: string;
@@ -115,12 +113,19 @@ export interface OwnedValue<T> {
   value: T;
 }
 
+export interface RunProgress {
+  stage: string | null;
+  stageStatus: string | null;
+  error: string | null;
+}
+
 export interface UseRunResultsResult {
   results: FlatResultRow[];
   headers: string[];
   rows: string[][];
   status: AssessmentStatusValue | null;
   counts: BatchCounts | null;
+  progress: RunProgress | null;
   totalItems: number;
   isPolling: boolean;
   isLoading: boolean;
@@ -164,25 +169,34 @@ export interface HomeRunRow {
 
 export interface UseAssessmentHomeDataResult {
   assessors: AssessorSummary[];
-  knownAssessors: AssessorSummary[];
-  hasPrevAssessors: boolean;
-  hasNextAssessors: boolean;
-  showPrevAssessors: () => void;
-  showNextAssessors: () => void;
-  assessorSearch: string;
-  setAssessorSearch: (value: string) => void;
   assessments: AssessmentRun[];
   versionsByAssessor: Record<string, AssessorVersion[]>;
   loadVersions: (configId: string) => Promise<AssessorVersion[]>;
-  deleteAssessor: (configId: string) => Promise<void>;
-  deleteAssessorVersion: (configId: string, version: number) => Promise<void>;
+  deleteAssessor: (configId: string) => Promise<boolean>;
+  deleteAssessorVersion: (
+    configId: string,
+    version: number,
+  ) => Promise<boolean>;
   deletingKey: string | null;
   isLoading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
 }
 
+export type HomeSort =
+  "newest" | "oldest" | "updated" | "name-asc" | "name-desc";
+
 export interface UseAssessmentHomeResult {
+  assessorSort: HomeSort;
+  setAssessorSort: (value: HomeSort) => void;
+  runSort: HomeSort;
+  setRunSort: (value: HomeSort) => void;
+  selectedAssessor?: AssessorSummary;
+  assessorTotal: number;
+  loadVersions: UseAssessmentHomeDataResult["loadVersions"];
+  runStatus: string;
+  setRunStatus: (status: string) => void;
+  runStatusOptions: SelectOption[];
   isLoading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
@@ -208,7 +222,7 @@ export interface UseAssessmentHomeResult {
   runSlice: PageSlice<HomeRunRow>;
   runFilter: RunFilterValue;
   setRunFilter: (value: RunFilterValue) => void;
-  runFilterOptions: { value: string; label: string }[];
+  runFilterOptions: SelectOption[];
   gotoRunPage: (page: number) => void;
 }
 
@@ -244,10 +258,12 @@ export interface HomePanelProps {
 export interface AssessorsPanelProps {
   home: UseAssessmentHomeResult;
   onNewAssessor: () => void;
-  onEditVersion: () => void;
+  onEditVersion: (context: WizardContext) => void;
 }
 
 export interface AssessorRowProps {
+  onEditVersion: AssessorsPanelProps["onEditVersion"];
+  onLoadVersions: UseAssessmentHomeDataResult["loadVersions"];
   assessor: AssessorSummary;
   selection: AssessorSelection | null;
   versions: AssessorVersion[] | undefined;
@@ -290,12 +306,16 @@ export interface RunsPanelProps {
   onNewRun: () => void;
 }
 
+export type RunRetriedHandler = () => void | Promise<void>;
+
 export interface RunRowProps {
   row: HomeRunRow;
+  onRetried: RunRetriedHandler;
 }
 
 export interface RunRowActionsProps {
   row: HomeRunRow;
+  onRetried: RunRetriedHandler;
 }
 
 export interface RunRowMetaProps {

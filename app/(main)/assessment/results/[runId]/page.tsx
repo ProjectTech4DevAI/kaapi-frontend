@@ -9,6 +9,7 @@ import type { AssessmentMethodValue } from "@/app/lib/types/assessment";
 import {
   downloadCsv,
   jsonResultsToTableData,
+  runProgressLabel,
 } from "@/app/lib/assessment/results";
 
 const SpreadsheetView = dynamic(
@@ -32,7 +33,16 @@ export default function AssessmentResultsPage() {
   const method =
     (searchParams.get("method") as AssessmentMethodValue | null) ?? "BATCH";
   const title = searchParams.get("title") ?? "Run results";
-  const { results, headers, rows, isLoading, error } = useRunResults(
+  const {
+    results,
+    headers,
+    rows,
+    counts,
+    progress,
+    isPolling,
+    isLoading,
+    error,
+  } = useRunResults(
     assessmentId ? { assessment_id: assessmentId, method } : null,
   );
 
@@ -56,7 +66,12 @@ export default function AssessmentResultsPage() {
     <div className="flex h-screen w-full flex-col bg-bg-primary">
       <ResultsToolbar
         title={title}
-        subtitle={`${rows.length} rows · ${headers.length} columns`}
+        subtitle={[
+          `${rows.length} rows · ${headers.length} columns`,
+          runProgressLabel(progress, counts, isPolling),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         onBack={() => router.push("/assessment")}
         onDownload={() => {
           const full = jsonResultsToTableData(results);

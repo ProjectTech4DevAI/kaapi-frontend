@@ -35,21 +35,29 @@ export default function Select({
             g.label ? (
               <optgroup key={g.label} label={g.label}>
                 {g.options.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
+                  <option
+                    key={opt.value}
+                    value={opt.value}
+                    disabled={opt.disabled}
+                  >
                     {opt.label}
                   </option>
                 ))}
               </optgroup>
             ) : (
               g.options.map((opt) => (
-                <option key={`${i}-${opt.value}`} value={opt.value}>
+                <option
+                  key={`${i}-${opt.value}`}
+                  value={opt.value}
+                  disabled={opt.disabled}
+                >
                   {opt.label}
                 </option>
               ))
             ),
           )
         : options.map((opt) => (
-            <option key={opt.value} value={opt.value}>
+            <option key={opt.value} value={opt.value} disabled={opt.disabled}>
               {opt.label}
             </option>
           ))}

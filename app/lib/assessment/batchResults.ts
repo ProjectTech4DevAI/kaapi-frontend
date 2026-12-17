@@ -10,7 +10,6 @@ import {
 } from "@/app/lib/assessment/constants";
 import { isPlainObject } from "@/app/lib/utils";
 import type {
-  AssessmentDetail,
   BatchItemOutput,
   BatchResultRow,
   FlatResultRow,
@@ -83,10 +82,12 @@ function writePreFilter(target: FlatResultRow, output: BatchItemOutput): void {
 }
 
 function rowStatus(row: BatchResultRow): string {
-  if (row.error) return "error";
   if (row.output.pre_filter?.topic_relevance?.verdict === false)
     return "filtered";
-  return row.output.assessment == null ? "processing" : "assessed";
+  if (row.error) return "error";
+  if (row.output.assessment != null) return "assessed";
+  if (!row.settled) return "processing";
+  return row.hasAssessmentFile ? "no_output" : "passed";
 }
 
 export function flattenBatchRow(row: BatchResultRow): FlatResultRow {
@@ -98,8 +99,4 @@ export function flattenBatchRow(row: BatchResultRow): FlatResultRow {
   flat.error = row.error ?? null;
   flat.result_status = rowStatus(row);
   return flat;
-}
-
-export function flattenBatchDetail(detail: AssessmentDetail): FlatResultRow[] {
-  return detail.items.map(flattenBatchRow);
 }

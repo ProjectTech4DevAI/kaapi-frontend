@@ -19,7 +19,14 @@ export const useAssessmentDatasetStore = create<AssessmentDatasetState>()(
     sampleRow: {},
     columnMapping: DEFAULT_MAPPING,
 
-    setDatasetId: (id) => set({ datasetId: id }),
+    setDatasetId: (datasetId) =>
+      set({
+        datasetId,
+        datasetName: "",
+        columns: [],
+        sampleRow: {},
+        columnMapping: DEFAULT_MAPPING,
+      }),
     setDatasetName: (name) => set({ datasetName: name }),
 
     setDataset: (datasetId, columns, sampleRow, datasetName) =>

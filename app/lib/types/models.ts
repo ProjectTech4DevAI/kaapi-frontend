@@ -37,6 +37,7 @@ export interface ModelOption {
 
 export interface ModelSchemaCacheState {
   schemas: ModelSchema[];
+  grouped: Record<string, RawModelEntry[]>;
   isLoaded: boolean;
   isLoading: boolean;
   error: string | null;
@@ -44,6 +45,7 @@ export interface ModelSchemaCacheState {
 
 export interface ModelsApiResponse {
   success: boolean;
+  metadata?: { has_more?: boolean };
   data?: Record<string, RawModelEntry[]> | null;
   error?: string | null;
 }

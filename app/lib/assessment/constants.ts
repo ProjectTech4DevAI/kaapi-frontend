@@ -10,12 +10,16 @@ export const ASSESSMENT_TAG = "ASSESSMENT" as const;
 export const ASSESSMENT_FEATURE_FLAG = ASSESSMENT_TAG;
 
 export const ASSESSORS_PER_PAGE = 8;
-export const ASSESSOR_SEARCH_DEBOUNCE_MS = 300;
+export const ASSESSOR_VERSION_CHIP_COUNT = 2;
+export const ASSESSOR_SUMMARY_PAGE_LIMIT = 100;
 export const RUNS_PER_PAGE = 4;
 
 export const RESULTS_POLL_INTERVAL_MS = 60_000;
 
 export const ASSESSMENT_BATCH_ENDPOINT = "/api/assessment/batch";
+export const ASSESSMENT_FILES_ENDPOINT = "/api/assessment/files";
+// The backend rejects a larger batch list page with 422.
+export const RUNS_PAGE_LIMIT = 50;
 export const TERMINAL_ASSESSMENT_STATUSES: ReadonlySet<string> = new Set([
   "completed",
   "completed_with_errors",
@@ -52,9 +56,23 @@ export const FAILED_ASSESSMENT_STATUSES: ReadonlySet<string> = new Set([
   "prefilter_failed",
   "completed_with_errors",
 ]);
+export const RETRYABLE_ASSESSMENT_STATUSES: ReadonlySet<string> = new Set([
+  "failed",
+  "prefilter_failed",
+  "completed_with_errors",
+]);
 export const COMPLETED_ASSESSMENT_STATUSES: ReadonlySet<string> = new Set([
   "completed",
 ]);
+
+// Always offered in the runs status filter, even before a run has that status.
+export const RUN_STATUS_FILTERS = [
+  "PENDING",
+  "PROCESSING",
+  "COMPLETED",
+  "COMPLETED_WITH_ERRORS",
+  "FAILED",
+] as const;
 
 export const STAGE_LABELS: Record<string, string> = {
   topic_relevance: "Pre-filter",
@@ -68,13 +86,6 @@ export const STATUS_BADGE_CLASSES: Record<ResultTone, string> = {
   error: "bg-status-error-bg text-status-error-text",
 };
 
-export const ASSESSMENT_CARD_CLASSES: Record<ResultTone, string> = {
-  default: "border-l-border",
-  warning: "border-l-status-warning",
-  success: "border-l-status-success",
-  error: "border-l-status-error",
-};
-
 export const ASSESSMENT_WIZARD_STEPS: Step[] = [
   { id: 1, label: "Submission" },
   { id: 2, label: "Pre-filter (opt.)" },
@@ -82,17 +93,33 @@ export const ASSESSMENT_WIZARD_STEPS: Step[] = [
   { id: 4, label: "Run assessment" },
 ];
 
+const SCHEMA_TYPE_LABELS: Record<SchemaPropertyType, string> = {
+  string: "Text",
+  number: "Number",
+  boolean: "Yes / No",
+  integer: "Whole number",
+  enum: "Choice",
+  object: "Group",
+};
+
 export const SCHEMA_TYPE_OPTIONS: Array<{
   value: SchemaPropertyType;
   label: string;
-}> = [
-  { value: "string", label: "Text" },
-  { value: "number", label: "Number" },
-  { value: "integer", label: "Whole number" },
-  { value: "boolean", label: "Yes / No" },
-  { value: "enum", label: "Choice" },
-  { value: "object", label: "Group" },
-];
+}> = (["string", "number", "boolean"] as const).map((value) => ({
+  value,
+  label: SCHEMA_TYPE_LABELS[value],
+}));
+
+// Types outside the picker (e.g. from a saved or pasted JSON schema) stay
+// selectable on the field that already uses them.
+export function schemaTypeOptionsFor(current: SchemaPropertyType) {
+  return SCHEMA_TYPE_OPTIONS.some((option) => option.value === current)
+    ? SCHEMA_TYPE_OPTIONS
+    : [
+        ...SCHEMA_TYPE_OPTIONS,
+        { value: current, label: SCHEMA_TYPE_LABELS[current] },
+      ];
+}
 
 export const SUBMISSION_FORM_PANEL_CLASSES =
   "w-[40%] min-w-[360px] max-w-[500px]";

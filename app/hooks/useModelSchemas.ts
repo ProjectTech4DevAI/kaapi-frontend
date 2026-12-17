@@ -8,34 +8,34 @@ import {
   subscribeModelSchemaCache,
 } from "@/app/lib/store/modelSchemaStore";
 import { flattenGroupedModels } from "@/app/lib/modelSchema";
-import { ModelsApiResponse } from "@/app/lib/types/models";
+import { fetchGroupedModels } from "@/app/lib/fetchGroupedModels";
 
 let inflight: Promise<void> | null = null;
 
-async function fetchOnce(): Promise<void> {
+// A silent fetch keeps the cached catalog visible, and on failure keeps it.
+async function fetchOnce(silent = false): Promise<void> {
   if (inflight) return inflight;
   const state = getModelSchemaCache();
-  if (state.isLoaded || state.isLoading) return;
-  setModelSchemaCache({ isLoading: true, error: null });
+  if (!silent && (state.isLoaded || state.isLoading)) return;
+  if (!silent) setModelSchemaCache({ isLoading: true, error: null });
 
   inflight = (async () => {
     try {
-      const res = await fetch("/api/models?skip=0&limit=100");
-      const body: ModelsApiResponse = await res.json();
-      if (!res.ok || !body.success || !body.data) {
-        throw new Error(body.error || `Failed to load models (${res.status})`);
-      }
+      const grouped = await fetchGroupedModels();
       setModelSchemaCache({
-        schemas: flattenGroupedModels(body.data),
+        grouped,
+        schemas: flattenGroupedModels(grouped),
         isLoaded: true,
         isLoading: false,
         error: null,
       });
     } catch (e) {
-      setModelSchemaCache({
-        isLoading: false,
-        error: e instanceof Error ? e.message : String(e),
-      });
+      if (!silent) {
+        setModelSchemaCache({
+          isLoading: false,
+          error: e instanceof Error ? e.message : String(e),
+        });
+      }
     } finally {
       inflight = null;
     }
@@ -52,6 +52,7 @@ async function fetchOnce(): Promise<void> {
  */
 export function useModelSchemas(): ModelSchemaCacheState & {
   refetch: () => Promise<void>;
+  revalidate: () => Promise<void>;
 } {
   const state = useSyncExternalStore(
     subscribeModelSchemaCache,
@@ -68,5 +69,7 @@ export function useModelSchemas(): ModelSchemaCacheState & {
     await fetchOnce();
   }, []);
 
-  return { ...state, refetch };
+  const revalidate = useCallback(() => fetchOnce(true), []);
+
+  return { ...state, refetch, revalidate };
 }

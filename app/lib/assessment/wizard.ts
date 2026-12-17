@@ -9,7 +9,7 @@ import type {
 const FLOW_OPEN_STEPS: Record<AssessmentWizardFlow, AssessmentWizardStep[]> = {
   new: [1, 2, 3, 4],
   edit: [1, 2, 3],
-  run: [2, 3, 4],
+  run: [1, 2, 3, 4],
 };
 
 const FLOW_ENTRY_STEP: Record<AssessmentWizardFlow, AssessmentWizardStep> = {
@@ -66,7 +66,11 @@ export function getStepState(params: {
   const { step, steps, currentStep, completedSteps, locked, isStepAllowed } =
     params;
   if (locked) {
-    return { isActive: false, isCompleted: false, isClickable: false };
+    return {
+      isActive: currentStep === step.id,
+      isCompleted: false,
+      isClickable: false,
+    };
   }
 
   const isCompleted = completedSteps.has(step.id);
@@ -85,8 +89,9 @@ export function getStepState(params: {
 
 export function stepPillClasses(state: WizardStepState): string {
   if (state.isActive) {
-    return "border-accent-primary! bg-accent-primary! text-white!";
+    return "border-accent-primary! bg-accent-primary! text-white! opacity-100!";
   }
-  if (state.isCompleted) return "bg-bg-secondary! text-text-primary!";
+  if (state.isClickable)
+    return "border-accent-primary/40! bg-bg-primary! text-accent-primary! hover:border-accent-primary! hover:bg-accent-primary/5!";
   return "bg-transparent! text-text-secondary!";
 }

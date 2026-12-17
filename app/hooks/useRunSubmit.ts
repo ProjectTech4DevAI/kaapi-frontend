@@ -23,13 +23,14 @@ export function useRunSubmit({
     if (!context || !submissionId) return;
     setIsSubmitting(true);
     try {
-      const run = await data.createRun({
-        experiment_name: runName.trim() || `${context.assessorName} — new run`,
+      const name = runName.trim() || `${context.assessorName} — new run`;
+      await data.createRun({
+        experiment_name: name,
         submission_id: submissionId,
         config_id: context.configId,
         config_version: context.version,
       });
-      toast.success(`Run "${run.experiment_name}" submitted`);
+      toast.success(`Run "${name}" submitted`);
       onRunCreated(context);
     } catch (caught) {
       toast.error(getAsyncErrorMessage("start run", caught));

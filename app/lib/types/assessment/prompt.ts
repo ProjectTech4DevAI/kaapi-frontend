@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode, RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { ProviderType } from "@/app/lib/types/configs";
 import type { SchemaProperty } from "./core";
 import type { AssessorModelSelection, AssessorVersionDetail } from "./assessor";
@@ -28,13 +28,6 @@ export interface PromptSegment {
   name?: string;
 }
 
-export type PreviewBlockType = "h1" | "h2" | "li" | "p";
-
-export interface PreviewBlock {
-  type: PreviewBlockType;
-  segments: PromptSegment[];
-}
-
 export interface WizardDraft {
   prefilterEnabled: boolean;
   prefilter: PromptZones;
@@ -62,62 +55,10 @@ export interface UseWizardDraftResult {
   reset: () => void;
 }
 
-export type MentionStage = "type" | "strict";
-
 export interface MentionColumnOption {
   name: string;
   isCreate: boolean;
   type: PromptFieldType;
-}
-
-export interface MentionTypeOption {
-  type: PromptFieldType;
-  label: string;
-  isCurrent: boolean;
-}
-
-export interface MentionStrictOption {
-  strict: boolean;
-  label: string;
-  hint: string;
-  isCurrent: boolean;
-}
-
-export interface UsePromptMentionsParams {
-  columns: string[];
-  fieldTypes: Record<string, PromptFieldType>;
-  fieldStrict: Record<string, boolean>;
-  value: string;
-  onChange: (value: string) => void;
-  onFieldType: (name: string, type: PromptFieldType) => void;
-  onFieldStrict: (name: string, strict: boolean) => void;
-}
-
-export interface UsePromptMentionsResult {
-  inputRef: RefObject<HTMLTextAreaElement | null>;
-  mirrorRef: RefObject<HTMLDivElement | null>;
-  dropdownRef: RefObject<HTMLDivElement | null>;
-  isOpen: boolean;
-  position: { top: number; left: number } | null;
-  activeIndex: number;
-  pendingField: string | null;
-  stage: MentionStage | null;
-  columnOptions: MentionColumnOption[];
-  typeOptions: MentionTypeOption[];
-  strictOptions: MentionStrictOption[];
-  onInput: (value: string, cursor: number) => void;
-  onKeyDown: (event: KeyboardEvent) => void;
-  pickColumn: (option: MentionColumnOption) => void;
-  pickType: (type: PromptFieldType) => void;
-  pickStrict: (strict: boolean) => void;
-  openStrictFor: (
-    name: string,
-    position: { top: number; left: number },
-    via: "hover" | "click",
-  ) => void;
-  scheduleHoverClose: () => void;
-  cancelHoverClose: () => void;
-  closeAll: () => void;
 }
 
 export type ScrollAnchor = [number, number];
@@ -150,15 +91,20 @@ export interface MentionDropdownProps {
   position: { top: number; left: number } | null;
   activeIndex: number;
   pendingField: string | null;
-  stage: MentionStage | null;
   columnOptions: MentionColumnOption[];
-  typeOptions: MentionTypeOption[];
-  strictOptions: MentionStrictOption[];
   onPickColumn: (option: MentionColumnOption) => void;
+  fieldType: PromptFieldType;
+  required: boolean;
   onPickType: (type: PromptFieldType) => void;
   onPickStrict: (strict: boolean) => void;
-  onMouseEnter?: () => void;
-  onMouseLeave?: () => void;
+  onClose: () => void;
+}
+
+export interface PreviewExample {
+  zones: PromptZones;
+  columns: string[];
+  fieldTypes: Record<string, PromptFieldType>;
+  sampleRow: Record<string, string>;
 }
 
 export interface PreviewPaneProps {
@@ -168,6 +114,7 @@ export interface PreviewPaneProps {
   fieldTypes: Record<string, PromptFieldType>;
   sampleRow: Record<string, string>;
   disabledNote?: string;
+  example?: PreviewExample;
 }
 
 export interface PromptZoneCardProps {
@@ -203,6 +150,7 @@ export interface EditorStepLayoutProps {
   fieldTypes: Record<string, PromptFieldType>;
   sampleRow: Record<string, string>;
   previewDisabledNote?: string;
+  previewExample?: PreviewExample;
 }
 
 export interface ModelChipProps {

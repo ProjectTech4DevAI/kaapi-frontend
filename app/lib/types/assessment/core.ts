@@ -43,11 +43,7 @@ export interface UseAssessmentFeatureGuardResult {
 export type AssessmentMethodValue = "BATCH" | "RUN" | "RESPONSE";
 
 export type AssessmentStatusValue =
-  | "PENDING"
-  | "PROCESSING"
-  | "COMPLETED"
-  | "COMPLETED_WITH_ERRORS"
-  | "FAILED";
+  "PENDING" | "PROCESSING" | "COMPLETED" | "COMPLETED_WITH_ERRORS" | "FAILED";
 
 export interface AssessmentConfigRef {
   id: string;
@@ -70,9 +66,26 @@ export interface BatchItemOutput {
 
 export interface BatchResultRow {
   row_index: number;
-  input?: Record<string, string> | null;
+  input?: Record<string, unknown> | null;
   output: BatchItemOutput;
   error?: string | null;
+  // Terminal run: a row without output now will never get one.
+  settled?: boolean;
+  hasAssessmentFile?: boolean;
+}
+
+export interface ProviderLine {
+  rowIndex: number;
+  text: string | null;
+  error: string | null;
+}
+
+export type BatchAssessmentCell =
+  { value: Record<string, unknown> | string } | { error: string };
+
+export interface BatchErrorRecords {
+  rowErrors: Map<number, string>;
+  runErrors: string[];
 }
 
 export interface BatchCounts {
@@ -98,9 +111,23 @@ export interface AssessmentSummary {
   updated_at: string;
 }
 
+// Signed URLs, valid for one day; null until the file exists.
+export interface AssessmentFiles {
+  topic_relevance: string | null;
+  assessment: string | null;
+  errors: string | null;
+  input: string | null;
+}
+
 export interface AssessmentDetail extends AssessmentSummary {
+  files?: Partial<AssessmentFiles> | null;
+}
+
+export interface BatchResultsLoad {
+  rows: BatchResultRow[];
   counts: BatchCounts;
-  items: BatchResultRow[];
+  inputHeaders: string[];
+  runErrors: string[];
 }
 
 export interface ListAssessmentsQuery {
@@ -121,6 +148,10 @@ export interface AssessmentResultsPayload {
   rows: Record<string, unknown>[];
   total_items: number;
   counts: BatchCounts | null;
+  inputHeaders: string[];
+  stage: string | null;
+  stage_status: string | null;
+  error: string | null;
   submission_id: string | null;
   config: AssessmentConfigRef | null;
 }
@@ -140,12 +171,7 @@ export interface ColumnMapping {
 }
 
 export type SchemaPropertyType =
-  | "string"
-  | "number"
-  | "integer"
-  | "boolean"
-  | "object"
-  | "enum";
+  "string" | "number" | "integer" | "boolean" | "object" | "enum";
 
 export interface SchemaProperty {
   id: string;
@@ -160,6 +186,7 @@ export interface SchemaProperty {
 export interface PrefilterTopicRelevanceConfig {
   columns: string[];
   attachment_columns?: string[];
+  submission?: string;
   prompt: string;
 }
 
@@ -291,7 +318,7 @@ export interface UseSubmissionStepResult {
   pendingDelete: AssessmentSubmission | undefined;
   setConfirmDeleteId: (value: string | null) => void;
   setViewModalData: (value: DatasetViewModalData | null) => void;
-  handleCreate: () => Promise<void>;
+  handleCreate: () => Promise<boolean>;
   handleSelect: (id: string, name?: string) => Promise<void>;
   handleView: (submissionId: string, name: string) => Promise<void>;
   handleDelete: (id: string) => Promise<void>;

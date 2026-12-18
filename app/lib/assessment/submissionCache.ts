@@ -9,7 +9,7 @@ const memory = new Map<string, SubmissionInputs>();
 
 function remember(submissionId: string, inputs: SubmissionInputs): void {
   memory.delete(submissionId);
-  remember(submissionId, inputs);
+  memory.set(submissionId, inputs);
   if (memory.size > MEMORY_LIMIT) memory.delete(memory.keys().next().value!);
 }
 

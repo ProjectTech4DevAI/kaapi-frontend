@@ -2,15 +2,13 @@
 
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
+import { useMemo } from "react";
 import { Loader } from "@/app/components/ui";
 import ResultsToolbar from "@/app/components/assessment/results/ResultsToolbar";
 import { useRunResults } from "@/app/hooks";
 import type { AssessmentMethodValue } from "@/app/lib/types/assessment";
-import {
-  downloadCsv,
-  jsonResultsToTableData,
-  runProgressLabel,
-} from "@/app/lib/assessment/results";
+import { useRunDownload } from "@/app/hooks/useRunDownload";
+import { runProgressLabel } from "@/app/lib/assessment/results";
 
 const SpreadsheetView = dynamic(
   () => import("@/app/components/assessment/SpreadsheetView"),
@@ -33,18 +31,21 @@ export default function AssessmentResultsPage() {
   const method =
     (searchParams.get("method") as AssessmentMethodValue | null) ?? "BATCH";
   const title = searchParams.get("title") ?? "Run results";
+  const target = useMemo(
+    () => (assessmentId ? { assessment_id: assessmentId, method } : null),
+    [assessmentId, method],
+  );
+  const { isDownloading, download } = useRunDownload(target, title);
   const {
-    results,
     headers,
     rows,
+    totalItems,
     counts,
     progress,
     isPolling,
     isLoading,
     error,
-  } = useRunResults(
-    assessmentId ? { assessment_id: assessmentId, method } : null,
-  );
+  } = useRunResults(target);
 
   if (error) {
     return (
@@ -67,16 +68,16 @@ export default function AssessmentResultsPage() {
       <ResultsToolbar
         title={title}
         subtitle={[
-          `${rows.length} rows · ${headers.length} columns`,
+          rows.length < totalItems
+            ? `${rows.length} of ${totalItems} rows · ${headers.length} columns`
+            : `${rows.length} rows · ${headers.length} columns`,
           runProgressLabel(progress, counts, isPolling),
         ]
           .filter(Boolean)
           .join(" · ")}
         onBack={() => router.push("/assessment")}
-        onDownload={() => {
-          const full = jsonResultsToTableData(results);
-          downloadCsv(title, [full.headers, ...full.rows]);
-        }}
+        onDownload={() => void download()}
+        isDownloading={isDownloading}
       />
 
       <SpreadsheetView runId={assessmentId} headers={headers} rows={rows} />

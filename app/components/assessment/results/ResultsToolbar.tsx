@@ -9,6 +9,7 @@ export default function ResultsToolbar({
   subtitle,
   onBack,
   onDownload,
+  isDownloading = false,
 }: ResultsToolbarProps) {
   return (
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border bg-bg-primary px-6 py-3">
@@ -36,9 +37,10 @@ export default function ResultsToolbar({
           size="sm"
           className="rounded-md!"
           onClick={onDownload}
+          disabled={isDownloading}
         >
           <DownloadIcon className="h-3.5 w-3.5" />
-          Download CSV
+          {isDownloading ? "Preparing…" : "Download CSV"}
         </Button>
       </div>
     </div>

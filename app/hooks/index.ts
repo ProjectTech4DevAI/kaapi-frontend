@@ -8,6 +8,7 @@ export { useInfiniteScroll } from "./useInfiniteScroll";
 export { useOnboardingActivation } from "./useOnboardingActivation";
 export { usePaginatedList } from "./usePaginatedList";
 export { usePromptMentions } from "./usePromptMentions";
+export { useCache } from "./useCache";
 export { useRunResults } from "./useRunResults";
 export { useSubmissionStep } from "./useSubmissionStep";
 export { useSyncedScroll } from "./useSyncedScroll";

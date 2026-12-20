@@ -339,10 +339,10 @@ export function jsonResultsToTableData(
 export function runProgressLabel(
   progress: RunProgress | null,
   counts: BatchCounts | null,
-  isPolling: boolean,
+  isActive: boolean,
 ): string {
   const parts: string[] = [];
-  if (isPolling && progress?.stage) {
+  if (isActive && progress?.stage) {
     const label = STAGE_LABELS[progress.stage] ?? progress.stage;
     const state = (progress.stageStatus ?? "processing").toLowerCase();
     parts.push(`${label} ${state}…`);

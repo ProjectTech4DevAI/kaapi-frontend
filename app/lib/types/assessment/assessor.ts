@@ -154,6 +154,7 @@ export interface AssessmentDataSource {
   ) => Promise<AssessmentSummary[]>;
   createRun: (input: CreateRunInput) => Promise<{ assessment_id: string }>;
   getRunResults: (target: ResultsTarget) => Promise<AssessmentResultsPayload>;
+  forgetRun: (assessmentId: string) => void;
   forEachRunRow: (
     assessmentId: string,
     handlers: RunRowHandlers,

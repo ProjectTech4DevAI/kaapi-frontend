@@ -1,13 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/app/hooks/useToast";
 import { useAssessmentData } from "@/app/hooks/useAssessmentData";
 import { useAssessmentFeatureGuard } from "@/app/hooks/useAssessmentFeatureGuard";
-import { useVisiblePolling } from "@/app/hooks/useVisiblePolling";
-import { RESULTS_POLL_INTERVAL_MS } from "@/app/lib/assessment/constants";
+import { useRunUpdates } from "@/app/hooks/useRunUpdates";
+import { TERMINAL_ASSESSMENT_STATUSES } from "@/app/lib/assessment/constants";
 import { loadAssessorSummaries } from "@/app/lib/assessment/sort";
-import { getAsyncErrorMessage } from "@/app/lib/assessment/results";
+import {
+  getAsyncErrorMessage,
+  normalizeStatus,
+} from "@/app/lib/assessment/results";
 import type {
   AssessmentRun,
   AssessorSummary,
@@ -135,7 +138,20 @@ export function useAssessmentHomeData(): UseAssessmentHomeDataResult {
     };
   }, [refresh]);
 
-  useVisiblePolling(loadAssessments, RESULTS_POLL_INTERVAL_MS);
+  const activeRunIds = useMemo(
+    () =>
+      assessments
+        .filter(
+          (run) =>
+            !TERMINAL_ASSESSMENT_STATUSES.has(normalizeStatus(run.status)),
+        )
+        .map((run) => run.assessment_id),
+    [assessments],
+  );
+  useRunUpdates(activeRunIds, ({ assessment_id }) => {
+    data.forgetRun(assessment_id);
+    void loadAssessments();
+  });
 
   return {
     assessors,

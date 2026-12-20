@@ -4,8 +4,24 @@ import {
   proxyJsonResponse,
   withQueryParams,
 } from "@/app/api/_routeProxy";
+import { buildWebhookCallbackUrl } from "@/app/lib/webhookCallback";
 
 const BATCH_ENDPOINT = "/api/v1/assessments";
+
+function callbackUrl(request: NextRequest): string | undefined {
+  try {
+    const url = buildWebhookCallbackUrl(request, "/api/webhooks/assessment");
+    if (!url.startsWith("https://"))
+      throw new Error("WEBHOOK_URL is not https");
+    return url;
+  } catch (error) {
+    console.warn(
+      "Assessment webhook is not configured; run status updates on page load only:",
+      error instanceof Error ? error.message : error,
+    );
+    return undefined;
+  }
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -25,7 +41,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     return await proxyJsonResponse(request, BATCH_ENDPOINT, {
       method: "POST",
-      body: JSON.stringify(body),
+      body: JSON.stringify({ ...body, callback_url: callbackUrl(request) }),
     });
   } catch (error: unknown) {
     return proxyErrorResponse("Assessment batch create proxy error:", error);

@@ -1,6 +1,7 @@
 import * as assessors from "@/app/lib/assessment/api/assessors";
 import * as runs from "@/app/lib/assessment/api/runs";
 import * as submissions from "@/app/lib/assessment/api/submissions";
+import { forgetRunFiles } from "@/app/lib/assessment/batchFileStream";
 import {
   CACHE_TTL_MS,
   TERMINAL_ASSESSMENT_STATUSES,
@@ -103,6 +104,11 @@ export function createApiAssessmentSource(
         () => runs.getRunResults(apiKey, target),
         { ttlMs: runTtl },
       ),
+    forgetRun: (assessmentId) => {
+      invalidateCache(key("results", assessmentId));
+      invalidateCache(key("runs"));
+      forgetRunFiles(assessmentId);
+    },
     forEachRunRow: (assessmentId, handlers) =>
       runs.forEachRunRow(apiKey, assessmentId, handlers),
   };

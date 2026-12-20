@@ -23,8 +23,6 @@ export const HOME_SORT_OPTIONS: { value: HomeSort; label: string }[] = [
   { value: "name-desc", label: "Name Z–A" },
 ];
 
-export const RESULTS_POLL_INTERVAL_MS = 60_000;
-
 export const ASSESSMENT_BATCH_ENDPOINT = "/api/assessment/batch";
 export const ASSESSMENT_FILES_ENDPOINT = "/api/assessment/files";
 // The backend rejects a larger batch list page with 422.

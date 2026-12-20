@@ -118,6 +118,11 @@ export interface OwnedValue<T> {
   value: T;
 }
 
+export interface AssessmentRunEvent {
+  assessment_id: string;
+  status: string;
+}
+
 export interface RunProgress {
   stage: string | null;
   stageStatus: string | null;
@@ -138,7 +143,7 @@ export interface UseRunResultsResult {
   counts: BatchCounts | null;
   progress: RunProgress | null;
   totalItems: number;
-  isPolling: boolean;
+  isActive: boolean;
   isLoading: boolean;
   error: string | null;
 }

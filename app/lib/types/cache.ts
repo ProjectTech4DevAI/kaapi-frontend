@@ -6,11 +6,8 @@ export interface CacheLimits {
 }
 
 export interface CacheOptions<T> {
-  /** Fresh for this long (ms); after that served stale and refetched. Default 60s. */
   ttlMs?: number | ((value: T) => number);
-  /** An entry stored under another version is discarded. */
   version?: CacheVersion;
-  /** Equal refetch keeps the old reference. Default: deep equality. */
   isEqual?: (previous: T, next: T) => boolean;
 }
 

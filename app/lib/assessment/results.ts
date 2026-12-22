@@ -129,7 +129,8 @@ function evictOldestSpreadsheetStates(keep: number): void {
   }
 }
 
-export function persistSpreadsheetState(runId: string, data: object): void {
+// Returns false when the browser has no room left to keep the edits.
+export function persistSpreadsheetState(runId: string, data: object): boolean {
   const envelope: SpreadsheetStateEnvelope = {
     v: SPREADSHEET_STATE_SCHEMA_VERSION,
     ts: Date.now(),
@@ -139,17 +140,21 @@ export function persistSpreadsheetState(runId: string, data: object): void {
   const payload = JSON.stringify(envelope);
   try {
     localStorage.setItem(key, payload);
+    return true;
   } catch (err) {
     const isQuota =
       err instanceof DOMException &&
       (err.name === "QuotaExceededError" ||
         err.name === "NS_ERROR_DOM_QUOTA_REACHED");
-    if (!isQuota) return;
+    if (!isQuota) return false;
     try {
       localStorage.removeItem(key);
       evictOldestSpreadsheetStates(5);
       localStorage.setItem(key, payload);
-    } catch {}
+      return true;
+    } catch {
+      return false;
+    }
   }
 }
 

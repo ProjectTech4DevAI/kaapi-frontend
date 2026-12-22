@@ -147,7 +147,6 @@ export interface ListAssessmentsQuery {
 
 export interface RunRowHandlers {
   onDetail?: (detail: AssessmentDetail) => void | Promise<void>;
-  /** Every row without its input, before onRow, to learn the columns. */
   onOutputs?: (rows: Iterable<Record<string, unknown>>) => void;
   onRow: (
     row: Record<string, unknown>,

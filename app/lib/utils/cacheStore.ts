@@ -15,14 +15,11 @@ interface Entry {
 const DEFAULT_TTL_MS = 60_000;
 const limits: CacheLimits = { maxEntries: 100, maxBytes: 20 * 1024 * 1024 };
 
-// Map keeps insertion order, so the first key is the least recently used.
 const entries = new Map<string, Entry>();
 const pending = new Map<
   string,
   { request: Promise<unknown>; version?: CacheVersion }
 >();
-// Bumped on every write or invalidation; a request only stores its result
-// if the key's generation is unchanged since it started.
 const generations = new Map<string, number>();
 const bump = (key: string) =>
   generations.set(key, (generations.get(key) ?? 0) + 1);
@@ -58,8 +55,6 @@ const isPlain = (value: unknown): value is object => {
   return proto === Object.prototype || proto === null || Array.isArray(value);
 };
 
-// Other object types (Set, Date, Blob…) only equal themselves, so a refetch
-// of them always counts as a change.
 export function deepEqual(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (a instanceof Map && b instanceof Map) return deepEqual([...a], [...b]);
@@ -146,7 +141,6 @@ function write<T>(key: string, value: T, options: CacheOptions<T>): T {
   return kept;
 }
 
-/** Writes a value directly; a request already running for the key is ignored. */
 export function setCache<T>(
   key: string,
   value: T,

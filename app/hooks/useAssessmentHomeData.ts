@@ -36,19 +36,19 @@ export function useAssessmentHomeData(): UseAssessmentHomeDataResult {
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
   const isMountedRef = useRef(true);
 
-  const loadAssessments = useCallback(async () => {
+  const loadAssessments = useCallback(async (): Promise<boolean> => {
     const id = ++runRequest.current;
     try {
       const next = await data.listAssessments();
-      if (!isMountedRef.current || id !== runRequest.current) return;
+      if (!isMountedRef.current || id !== runRequest.current) return true;
       setAssessments(next);
       setRunError(null);
+      return true;
     } catch (caught) {
-      if (guard(caught)) return;
-      if (isMountedRef.current) {
-        if (id === runRequest.current)
-          setRunError(getAsyncErrorMessage("load assessments", caught));
-      }
+      if (guard(caught)) return true;
+      if (!isMountedRef.current || id !== runRequest.current) return true;
+      setRunError(getAsyncErrorMessage("load assessments", caught));
+      return false;
     }
   }, [data, guard]);
 
@@ -150,7 +150,7 @@ export function useAssessmentHomeData(): UseAssessmentHomeDataResult {
   );
   useRunUpdates(activeRunIds, ({ assessment_id }) => {
     data.forgetRun(assessment_id);
-    void loadAssessments();
+    return loadAssessments();
   });
 
   return {

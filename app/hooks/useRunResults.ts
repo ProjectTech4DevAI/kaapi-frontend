@@ -52,15 +52,15 @@ export function useRunResults(
     targetRef.current = targetKey;
   }, [targetKey]);
 
-  const load = useCallback(async () => {
-    if (!assessmentId || !method) return;
+  const load = useCallback(async (): Promise<boolean> => {
+    if (!assessmentId || !method) return true;
     const startedFor = `${assessmentId}:${method}`;
     try {
       const next = await loadRunView(data, {
         assessment_id: assessmentId,
         method,
       });
-      if (targetRef.current !== startedFor) return;
+      if (targetRef.current !== startedFor) return true;
       setError(null);
       // The cache hands back the same references for an unchanged run, so a
       // refresh with no new data does not rebuild the spreadsheet.
@@ -78,13 +78,14 @@ export function useRunResults(
           `Preview is capped at ${SPREADSHEET_PREVIEW_ROW_LIMIT} of ${next.payload.total_rows} rows. Use Download to get the full file.`,
         );
       }
+      return true;
     } catch (caught) {
-      if (targetRef.current === startedFor) {
-        setError({
-          owner: startedFor,
-          value: getAsyncErrorMessage("load results", caught),
-        });
-      }
+      if (targetRef.current !== startedFor) return true;
+      setError({
+        owner: startedFor,
+        value: getAsyncErrorMessage("load results", caught),
+      });
+      return false;
     }
   }, [assessmentId, data, method, toast]);
 
@@ -97,7 +98,7 @@ export function useRunResults(
   const derived = useMemo(() => deriveView(own), [own]);
   useRunUpdates(derived.isActive && assessmentId ? [assessmentId] : [], () => {
     if (assessmentId) data.forgetRun(assessmentId);
-    void load();
+    return load();
   });
 
   return {

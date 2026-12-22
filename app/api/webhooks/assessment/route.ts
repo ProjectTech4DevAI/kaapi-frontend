@@ -13,11 +13,13 @@ async function readHead(body: ReadableStream<Uint8Array> | null) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let head = "";
+  let budget = HEAD_BYTES;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    if (head.length < HEAD_BYTES)
-      head += decoder.decode(value, { stream: true });
+    if (budget <= 0) continue;
+    head += decoder.decode(value.subarray(0, budget), { stream: true });
+    budget -= value.byteLength;
   }
   return head;
 }

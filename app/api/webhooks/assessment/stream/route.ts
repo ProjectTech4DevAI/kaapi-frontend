@@ -12,17 +12,18 @@ export const dynamic = "force-dynamic";
 
 const RUN_ID = /^[\w-]{1,64}$/;
 
-// Role cookie is unsigned, so the backend confirms access; a 5xx is let through.
-async function canReadRuns(request: NextRequest, ids: string[]) {
+// Role cookie is unsigned, so the backend confirms access to every run.
+async function runAccessStatus(request: NextRequest, ids: string[]) {
   const statuses = await Promise.all(
     ids.map((id) =>
       apiClient(request, `/api/v1/assessments/${id}`, { method: "GET" }).then(
         ({ status }) => status,
-        () => 500,
+        () => 503,
       ),
     ),
   );
-  return statuses.every((status) => status < 300 || status >= 500);
+  if (statuses.some((status) => status >= 500)) return 503;
+  return statuses.every((status) => status < 300) ? 200 : 401;
 }
 
 export async function GET(request: NextRequest) {
@@ -39,8 +40,11 @@ export async function GET(request: NextRequest) {
   if (ids.length === 0 || ids.length > RUN_STREAM_MAX_IDS) {
     return new Response("ids_invalid", { status: 400 });
   }
-  if (!(await canReadRuns(request, ids))) {
-    return new Response("unauthorized", { status: 401 });
+  const access = await runAccessStatus(request, ids);
+  if (access !== 200) {
+    return new Response(access === 503 ? "unavailable" : "unauthorized", {
+      status: access,
+    });
   }
 
   return createSseResponse(request, (send) => {

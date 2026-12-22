@@ -37,8 +37,7 @@ function createCsvWriter() {
   };
 }
 
-// A column first seen in a later row is appended; earlier rows just end
-// before it, which spreadsheets read as empty cells.
+// Appends columns first seen in this row to the header.
 function addNewColumns(header: string[], row: Record<string, unknown>): void {
   const known = new Set(header);
   const added = Object.keys(row).filter(
@@ -47,7 +46,6 @@ function addNewColumns(header: string[], row: Record<string, unknown>): void {
   header.push(...tableColumns(added));
 }
 
-// Streams every row of the run into a CSV download without keeping the rows.
 export async function downloadRunCsv(
   source: AssessmentDataSource,
   target: ResultsTarget,

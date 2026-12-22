@@ -37,6 +37,7 @@ export const TERMINAL_ASSESSMENT_STATUSES: ReadonlySet<string> = new Set([
 export const RUN_PREVIEW_ROW_LIMIT = 10;
 export const RUN_STREAM_MAX_IDS = 50;
 export const RUN_REFRESH_RETRY_DELAYS_MS = [2_000, 5_000, 15_000];
+export const RUN_FALLBACK_REFRESH_MS = 3 * 60_000;
 
 export const RESULT_SCORE_SUFFIX = "_score";
 export const RESULT_REASON_SUFFIX = "_reason";

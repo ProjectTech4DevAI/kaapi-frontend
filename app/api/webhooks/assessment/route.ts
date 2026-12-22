@@ -4,8 +4,9 @@ import { isWebhookAuthorized } from "@/app/lib/webhookCallback";
 import type { AssessmentRunEvent } from "@/app/lib/types/assessment";
 
 const HEAD_BYTES = 8 * 1024;
-const RUN_HEAD =
-  /"data"\s*:\s*\{\s*"assessment_id"\s*:\s*"([\w-]{1,64})"\s*,\s*"status"\s*:\s*"(\w{1,32})"/;
+const DATA_START = /"data"\s*:\s*\{/;
+const RUN_ID = /"assessment_id"\s*:\s*"?([\w-]{1,64})/;
+const RUN_STATUS = /"status"\s*:\s*"(\w{1,32})"/;
 
 // The callback carries every result row, so only its head is kept.
 async function readHead(body: ReadableStream<Uint8Array> | null) {
@@ -25,8 +26,13 @@ async function readHead(body: ReadableStream<Uint8Array> | null) {
 }
 
 function parseRunEvent(head: string): AssessmentRunEvent | null {
-  const match = RUN_HEAD.exec(head);
-  return match ? { assessment_id: match[1], status: match[2] } : null;
+  const start = DATA_START.exec(head);
+  if (!start) return null;
+  const data = head.slice(start.index + start[0].length);
+  const id = RUN_ID.exec(data)?.[1];
+  return id
+    ? { assessment_id: id, status: RUN_STATUS.exec(data)?.[1] ?? "" }
+    : null;
 }
 
 export async function POST(request: NextRequest) {

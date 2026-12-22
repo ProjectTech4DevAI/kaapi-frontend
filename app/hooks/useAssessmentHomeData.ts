@@ -148,8 +148,8 @@ export function useAssessmentHomeData(): UseAssessmentHomeDataResult {
         .map((run) => run.assessment_id),
     [assessments],
   );
-  useRunUpdates(activeRunIds, ({ assessment_id }) => {
-    data.forgetRun(assessment_id);
+  useRunUpdates(activeRunIds, (changed) => {
+    changed.forEach(data.forgetRun);
     return loadAssessments();
   });
 

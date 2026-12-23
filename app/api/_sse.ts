@@ -20,6 +20,11 @@ export function createSseResponse(
   subscribe: (send: SseSend) => () => void,
 ): Response {
   const encoder = new TextEncoder();
+  let cleanup: (() => void) | null = null;
+  const stop = () => {
+    cleanup?.();
+    cleanup = null;
+  };
 
   const stream = new ReadableStream({
     start(controller) {
@@ -35,12 +40,16 @@ export function createSseResponse(
         write(`id: ${id}\nevent: ${event}\ndata: ${JSON.stringify(data)}\n\n`),
       );
       const ping = setInterval(() => write(": ping\n\n"), PING_EVERY_MS);
-
-      request.signal.addEventListener("abort", () => {
+      cleanup = () => {
         clearInterval(ping);
         unsubscribe();
-      });
+      };
+
+      // An already-aborted signal never fires "abort".
+      if (request.signal.aborted) stop();
+      else request.signal.addEventListener("abort", stop, { once: true });
     },
+    cancel: stop,
   });
 
   return new Response(stream, {

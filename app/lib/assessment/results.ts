@@ -129,7 +129,8 @@ function evictOldestSpreadsheetStates(keep: number): void {
   }
 }
 
-export function persistSpreadsheetState(runId: string, data: object): void {
+// Returns false when the browser has no room left to keep the edits.
+export function persistSpreadsheetState(runId: string, data: object): boolean {
   const envelope: SpreadsheetStateEnvelope = {
     v: SPREADSHEET_STATE_SCHEMA_VERSION,
     ts: Date.now(),
@@ -139,17 +140,21 @@ export function persistSpreadsheetState(runId: string, data: object): void {
   const payload = JSON.stringify(envelope);
   try {
     localStorage.setItem(key, payload);
+    return true;
   } catch (err) {
     const isQuota =
       err instanceof DOMException &&
       (err.name === "QuotaExceededError" ||
         err.name === "NS_ERROR_DOM_QUOTA_REACHED");
-    if (!isQuota) return;
+    if (!isQuota) return false;
     try {
       localStorage.removeItem(key);
       evictOldestSpreadsheetStates(5);
       localStorage.setItem(key, payload);
-    } catch {}
+      return true;
+    } catch {
+      return false;
+    }
   }
 }
 
@@ -240,20 +245,26 @@ const CSV_LINE_END = "\r\n";
 const csvCell = (cell: string) =>
   /[",\n\r]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
 
-const csvLine = (row: string[]) => row.map(csvCell).join(",") + CSV_LINE_END;
+export const csvLine = (row: string[]) =>
+  row.map(csvCell).join(",") + CSV_LINE_END;
 
-// Each row is its own Blob part, so a large run is never joined into one string.
-export function downloadCsv(fileName: string, matrix: string[][]): void {
+export function csvBlob(parts: BlobPart[]): Blob {
+  return new Blob([BOM_UTF8, ...parts], { type: "text/csv;charset=utf-8;" });
+}
+
+export function downloadBlob(fileName: string, blob: Blob): void {
   if (typeof document === "undefined") return;
-  const blob = new Blob([BOM_UTF8, ...matrix.map(csvLine)], {
-    type: "text/csv;charset=utf-8;",
-  });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = `${fileName || "results"}.csv`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+// Each row is its own Blob part, so a large run is never joined into one string.
+export function downloadCsv(fileName: string, matrix: string[][]): void {
+  downloadBlob(fileName, csvBlob(matrix.map(csvLine)));
 }
 
 function orderKeys(keys: string[], order?: string[]): string[] {
@@ -270,75 +281,73 @@ const withErrorFirst = (keys: string[]): string[] =>
     ? [ROW_ERROR_KEY, ...keys.filter((key) => key !== ROW_ERROR_KEY)]
     : keys;
 
+const HIDDEN_FIELDS: ReadonlySet<string> = new Set([
+  "assessment_id",
+  "dataset_id",
+  "dataset_name",
+  "run_id",
+  "run_name",
+  "run_status",
+  "config_id",
+  "config_version",
+  "response_id",
+  "input_tokens",
+  "output_tokens",
+  "total_tokens",
+  "updated_at",
+  "result_status",
+  "row_id",
+  "row_index",
+  "experiment_name",
+]);
+
+export function tableColumns(keys: string[], columnOrder?: string[]): string[] {
+  return withErrorFirst(orderKeys(keys, columnOrder)).filter(
+    (key) => !HIDDEN_FIELDS.has(key),
+  );
+}
+
+export function tableCell(value: unknown, charLimit?: number): string {
+  if (value == null) return "";
+  const text =
+    typeof value === "object" ? JSON.stringify(value) : String(value);
+  return charLimit && text.length > charLimit
+    ? `${text.slice(0, charLimit)}…`
+    : text;
+}
+
+export const hasCellValue = (value: unknown) =>
+  value != null && String(value).trim() !== "";
+
 export function jsonResultsToTableData(
   results: Record<string, unknown>[],
   opts?: {
-    skipFields?: Set<string>;
     rowLimit?: number;
+    cellCharLimit?: number;
     columnOrder?: string[];
   },
 ): { headers: string[]; rows: string[][] } {
   if (results.length === 0) return { headers: [], rows: [] };
 
-  const skipFields =
-    opts?.skipFields ??
-    new Set([
-      "assessment_id",
-      "dataset_id",
-      "dataset_name",
-      "run_id",
-      "run_name",
-      "run_status",
-      "config_id",
-      "config_version",
-      "response_id",
-      "input_tokens",
-      "output_tokens",
-      "total_tokens",
-      "updated_at",
-      "result_status",
-      "row_id",
-      "row_index",
-      "experiment_name",
-    ]);
-
-  const allKeys = withErrorFirst(
-    orderKeys(
-      Array.from(new Set(results.flatMap((r) => Object.keys(r)))),
-      opts?.columnOrder,
-    ),
+  const keys = Array.from(new Set(results.flatMap((r) => Object.keys(r))));
+  const headers = tableColumns(keys, opts?.columnOrder).filter((key) =>
+    results.some((r) => hasCellValue(r[key])),
   );
-  const displayKeys = allKeys.filter((k) => !skipFields.has(k));
-
-  const nonEmptyKeys = displayKeys.filter((key) =>
-    results.some((r) => {
-      const v = r[key];
-      return v != null && String(v).trim() !== "";
-    }),
-  );
-
   const limited =
     opts?.rowLimit != null ? results.slice(0, opts.rowLimit) : results;
-
   const rows = limited.map((r) =>
-    nonEmptyKeys.map((key) => {
-      const v = r[key];
-      if (v == null) return "";
-      if (typeof v === "object") return JSON.stringify(v);
-      return String(v);
-    }),
+    headers.map((key) => tableCell(r[key], opts?.cellCharLimit)),
   );
-
-  return { headers: nonEmptyKeys, rows };
+  return { headers, rows };
 }
 
 export function runProgressLabel(
   progress: RunProgress | null,
   counts: BatchCounts | null,
-  isPolling: boolean,
+  isActive: boolean,
 ): string {
   const parts: string[] = [];
-  if (isPolling && progress?.stage) {
+  if (isActive && progress?.stage) {
     const label = STAGE_LABELS[progress.stage] ?? progress.stage;
     const state = (progress.stageStatus ?? "processing").toLowerCase();
     parts.push(`${label} ${state}…`);

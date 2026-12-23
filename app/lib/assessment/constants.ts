@@ -23,8 +23,6 @@ export const HOME_SORT_OPTIONS: { value: HomeSort; label: string }[] = [
   { value: "name-desc", label: "Name Z–A" },
 ];
 
-export const RESULTS_POLL_INTERVAL_MS = 60_000;
-
 export const ASSESSMENT_BATCH_ENDPOINT = "/api/assessment/batch";
 export const ASSESSMENT_FILES_ENDPOINT = "/api/assessment/files";
 // The backend rejects a larger batch list page with 422.
@@ -37,6 +35,9 @@ export const TERMINAL_ASSESSMENT_STATUSES: ReadonlySet<string> = new Set([
 ]);
 
 export const RUN_PREVIEW_ROW_LIMIT = 10;
+export const RUN_STREAM_MAX_IDS = 50;
+export const RUN_REFRESH_RETRY_DELAYS_MS = [2_000, 5_000, 15_000];
+export const RUN_FALLBACK_REFRESH_MS = 3 * 60_000;
 
 export const RESULT_SCORE_SUFFIX = "_score";
 export const RESULT_REASON_SUFFIX = "_reason";
@@ -51,7 +52,16 @@ export const MAX_OUTPUT_FLATTEN_DEPTH = 2;
 export const SPREADSHEET_STATE_STORAGE_PREFIX = "kaapi_sheet_state_";
 export const SPREADSHEET_STATE_SCHEMA_VERSION = 1;
 export const SPREADSHEET_STATE_DEBOUNCE_MS = 800;
-export const SPREADSHEET_PREVIEW_ROW_LIMIT = 5000;
+export const SPREADSHEET_PREVIEW_ROW_LIMIT = 1000;
+export const SPREADSHEET_PREVIEW_CELL_CHAR_LIMIT = 1000;
+
+export const CACHE_TTL_MS = {
+  finishedRun: 30 * 60_000,
+  activeRun: 20_000,
+  runList: 15_000,
+  list: 60_000,
+  versionDetail: Infinity,
+} as const;
 
 export const MAX_DATASET_FILE_BYTES = 5 * 1024 * 1024;
 export const DATASET_SAMPLE_ROW_LIMIT = 10;

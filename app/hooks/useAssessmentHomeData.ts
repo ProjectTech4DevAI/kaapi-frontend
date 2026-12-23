@@ -1,13 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/app/hooks/useToast";
 import { useAssessmentData } from "@/app/hooks/useAssessmentData";
 import { useAssessmentFeatureGuard } from "@/app/hooks/useAssessmentFeatureGuard";
-import { useVisiblePolling } from "@/app/hooks/useVisiblePolling";
-import { RESULTS_POLL_INTERVAL_MS } from "@/app/lib/assessment/constants";
+import { useRunUpdates } from "@/app/hooks/useRunUpdates";
+import { TERMINAL_ASSESSMENT_STATUSES } from "@/app/lib/assessment/constants";
 import { loadAssessorSummaries } from "@/app/lib/assessment/sort";
-import { getAsyncErrorMessage } from "@/app/lib/assessment/results";
+import {
+  getAsyncErrorMessage,
+  normalizeStatus,
+} from "@/app/lib/assessment/results";
 import type {
   AssessmentRun,
   AssessorSummary,
@@ -33,19 +36,19 @@ export function useAssessmentHomeData(): UseAssessmentHomeDataResult {
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
   const isMountedRef = useRef(true);
 
-  const loadAssessments = useCallback(async () => {
+  const loadAssessments = useCallback(async (): Promise<boolean> => {
     const id = ++runRequest.current;
     try {
       const next = await data.listAssessments();
-      if (!isMountedRef.current || id !== runRequest.current) return;
+      if (!isMountedRef.current || id !== runRequest.current) return true;
       setAssessments(next);
       setRunError(null);
+      return true;
     } catch (caught) {
-      if (guard(caught)) return;
-      if (isMountedRef.current) {
-        if (id === runRequest.current)
-          setRunError(getAsyncErrorMessage("load assessments", caught));
-      }
+      if (guard(caught)) return true;
+      if (!isMountedRef.current || id !== runRequest.current) return true;
+      setRunError(getAsyncErrorMessage("load assessments", caught));
+      return false;
     }
   }, [data, guard]);
 
@@ -135,7 +138,20 @@ export function useAssessmentHomeData(): UseAssessmentHomeDataResult {
     };
   }, [refresh]);
 
-  useVisiblePolling(loadAssessments, RESULTS_POLL_INTERVAL_MS);
+  const activeRunIds = useMemo(
+    () =>
+      assessments
+        .filter(
+          (run) =>
+            !TERMINAL_ASSESSMENT_STATUSES.has(normalizeStatus(run.status)),
+        )
+        .map((run) => run.assessment_id),
+    [assessments],
+  );
+  useRunUpdates(activeRunIds, (changed) => {
+    changed.forEach(data.forgetRun);
+    return loadAssessments();
+  });
 
   return {
     assessors,

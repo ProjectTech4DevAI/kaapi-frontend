@@ -4,7 +4,14 @@ const DB_NAME = "kaapi_assessment";
 const DB_VERSION = 1;
 const STORE_NAME = "submission_inputs";
 
+const MEMORY_LIMIT = 3;
 const memory = new Map<string, SubmissionInputs>();
+
+function remember(submissionId: string, inputs: SubmissionInputs): void {
+  memory.delete(submissionId);
+  memory.set(submissionId, inputs);
+  if (memory.size > MEMORY_LIMIT) memory.delete(memory.keys().next().value!);
+}
 
 function openDatabase(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === "undefined") return Promise.resolve(null);
@@ -52,7 +59,7 @@ export async function readCachedInputs(
   });
   db.close();
 
-  if (stored) memory.set(submissionId, stored);
+  if (stored) remember(submissionId, stored);
   return stored;
 }
 
@@ -60,7 +67,7 @@ export async function writeCachedInputs(
   submissionId: string,
   inputs: SubmissionInputs,
 ): Promise<void> {
-  memory.set(submissionId, inputs);
+  remember(submissionId, inputs);
 
   const db = await openDatabase();
   if (!db) return;

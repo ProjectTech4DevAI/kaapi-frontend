@@ -15,6 +15,7 @@ import {
   SPREADSHEET_STATE_DEBOUNCE_MS,
   UNIVER_MUTATION_TYPE,
 } from "@/app/lib/assessment/constants";
+import { useToast } from "@/app/hooks/useToast";
 import type {
   SpreadsheetViewProps,
   UniverAPI,
@@ -27,6 +28,7 @@ export default function SpreadsheetView({
 }: SpreadsheetViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const univerRef = useRef<UniverAPI | null>(null);
+  const { warning } = useToast();
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -49,25 +51,34 @@ export default function SpreadsheetView({
     );
 
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-    let lastSerialized: string | null = null;
+    // Saving serializes the whole workbook, so only do it after an edit.
+    let dirty = false;
+    let warned = false;
 
     const flushNow = () => {
       if (debounceTimer) {
         clearTimeout(debounceTimer);
         debounceTimer = null;
       }
+      if (!dirty) return;
+      dirty = false;
+      let saved = true;
       try {
         const snapshot = api.getActiveWorkbook()?.save();
-        if (!snapshot) return;
-        const serialized = JSON.stringify(snapshot);
-        if (serialized === lastSerialized) return;
-        lastSerialized = serialized;
-        persistSpreadsheetState(runId, snapshot);
-      } catch {}
+        if (snapshot) saved = persistSpreadsheetState(runId, snapshot);
+      } catch {
+        saved = false;
+      }
+      if (saved || warned) return;
+      warned = true;
+      warning(
+        "This sheet is too large to save in your browser. Your edits will be lost when you reload.",
+      );
     };
 
     const cmdDisposable = api.onCommandExecuted((info) => {
       if (info.type !== UNIVER_MUTATION_TYPE) return;
+      dirty = true;
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(flushNow, SPREADSHEET_STATE_DEBOUNCE_MS);
     });
@@ -86,7 +97,7 @@ export default function SpreadsheetView({
       api.dispose?.();
       univerRef.current = null;
     };
-  }, [runId, headers, rows]);
+  }, [runId, headers, rows, warning]);
 
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col bg-bg-primary">

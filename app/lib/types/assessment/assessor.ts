@@ -4,6 +4,7 @@ import type {
   ProviderType,
 } from "@/app/lib/types/configs";
 import type {
+  AssessmentDetail,
   AssessmentResultsPayload,
   AssessmentSubmission,
   AssessmentSummary,
@@ -14,6 +15,7 @@ import type {
   PagedResult,
   PrefilterConfig,
   ResultsTarget,
+  RunRowHandlers,
   SubmissionPreviewPayload,
 } from "./core";
 import type { PromptFieldType, WizardDraft } from "./prompt";
@@ -152,6 +154,11 @@ export interface AssessmentDataSource {
   ) => Promise<AssessmentSummary[]>;
   createRun: (input: CreateRunInput) => Promise<{ assessment_id: string }>;
   getRunResults: (target: ResultsTarget) => Promise<AssessmentResultsPayload>;
+  forgetRun: (assessmentId: string) => void;
+  forEachRunRow: (
+    assessmentId: string,
+    handlers: RunRowHandlers,
+  ) => Promise<AssessmentDetail>;
 }
 
 export interface SaveAssessorParams {

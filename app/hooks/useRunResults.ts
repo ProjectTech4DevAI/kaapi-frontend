@@ -3,207 +3,143 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/app/hooks/useToast";
 import { useAssessmentData } from "@/app/hooks/useAssessmentData";
-import { useVisiblePolling } from "@/app/hooks/useVisiblePolling";
+import { useRunUpdates } from "@/app/hooks/useRunUpdates";
 import {
   getAsyncErrorMessage,
-  jsonResultsToTableData,
   normalizeStatus,
 } from "@/app/lib/assessment/results";
 import {
-  buildColumnOrder,
-  mergeSubmissionInputs,
-} from "@/app/lib/assessment/inputJoin";
-import { loadSubmissionInputs } from "@/app/lib/assessment/submissionInputs";
+  loadRunView,
+  runViewRows,
+  runViewTable,
+} from "@/app/lib/assessment/runView";
 import {
-  RESULTS_POLL_INTERVAL_MS,
+  SPREADSHEET_PREVIEW_CELL_CHAR_LIMIT,
   SPREADSHEET_PREVIEW_ROW_LIMIT,
   TERMINAL_ASSESSMENT_STATUSES,
 } from "@/app/lib/assessment/constants";
 import type {
-  AssessmentConfigRef,
-  AssessmentStatusValue,
-  BatchCounts,
-  FlatResultRow,
-  RunProgress,
   OwnedValue,
   ResultsTarget,
-  SubmissionInputs,
+  RunView,
   UseRunResultsResult,
 } from "@/app/lib/types/assessment";
+
+const PREVIEW = {
+  rowLimit: SPREADSHEET_PREVIEW_ROW_LIMIT,
+  cellCharLimit: SPREADSHEET_PREVIEW_CELL_CHAR_LIMIT,
+};
+
+const sameView = (a: RunView, b: RunView) =>
+  a.payload === b.payload &&
+  a.outputSchema === b.outputSchema &&
+  a.inputs === b.inputs;
 
 export function useRunResults(
   target: ResultsTarget | null,
 ): UseRunResultsResult {
   const toast = useToast();
   const data = useAssessmentData();
-  const [results, setResults] = useState<FlatResultRow[]>([]);
-  const [status, setStatus] = useState<AssessmentStatusValue | null>(null);
-  const [counts, setCounts] = useState<BatchCounts | null>(null);
-  const [totalItems, setTotalItems] = useState(0);
-  const [inputHeaders, setInputHeaders] = useState<string[]>([]);
-  const [progress, setProgress] = useState<RunProgress | null>(null);
-  const [submissionId, setSubmissionId] = useState<string | null>(null);
-  const [config, setConfig] = useState<AssessmentConfigRef | null>(null);
-  const [inputs, setInputs] = useState<OwnedValue<SubmissionInputs> | null>(
-    null,
-  );
-  const [outputSchema, setOutputSchema] = useState<OwnedValue<Record<
-    string,
-    unknown
-  > | null> | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const warnedRef = useRef(false);
-  const targetRef = useRef<string | null>(null);
+  const [view, setView] = useState<OwnedValue<RunView> | null>(null);
+  const [error, setError] = useState<OwnedValue<string> | null>(null);
+  const warnedRef = useRef<string | null>(null);
 
   const assessmentId = target?.assessment_id ?? null;
   const method = target?.method ?? null;
   const targetKey = assessmentId && method ? `${assessmentId}:${method}` : null;
-  const configKey = config ? `${config.id}@${config.version}` : null;
+  const targetRef = useRef(targetKey);
+  useEffect(() => {
+    targetRef.current = targetKey;
+  }, [targetKey]);
 
-  const load = useCallback(async () => {
-    if (!assessmentId || !method) return;
+  const load = useCallback(async (): Promise<boolean> => {
+    if (!assessmentId || !method) return true;
     const startedFor = `${assessmentId}:${method}`;
-    const isStale = () => targetRef.current !== startedFor;
     try {
-      const payload = await data.getRunResults({
+      const next = await loadRunView(data, {
         assessment_id: assessmentId,
         method,
       });
-      if (isStale()) return;
-
-      setResults(payload.rows);
-      setStatus(payload.status);
-      setCounts(payload.counts);
-      setTotalItems(payload.total_items);
-      setInputHeaders(payload.inputHeaders);
-      setProgress({
-        stage: payload.stage,
-        stageStatus: payload.stage_status,
-        error: payload.error,
-      });
-      setSubmissionId(payload.submission_id);
-      setConfig(payload.config);
+      if (targetRef.current !== startedFor) return true;
       setError(null);
-
+      // The cache hands back the same references for an unchanged run, so a
+      // refresh with no new data does not rebuild the spreadsheet.
+      setView((prev) =>
+        prev?.owner === startedFor && sameView(prev.value, next)
+          ? prev
+          : { owner: startedFor, value: next },
+      );
       if (
-        payload.rows.length > SPREADSHEET_PREVIEW_ROW_LIMIT &&
-        !warnedRef.current
+        next.payload.total_rows > SPREADSHEET_PREVIEW_ROW_LIMIT &&
+        warnedRef.current !== startedFor
       ) {
-        warnedRef.current = true;
+        warnedRef.current = startedFor;
         toast.warning(
-          `Preview capped at ${SPREADSHEET_PREVIEW_ROW_LIMIT} rows. Download CSV for full data.`,
+          `Preview is capped at ${SPREADSHEET_PREVIEW_ROW_LIMIT} of ${next.payload.total_rows} rows. Use Download to get the full file.`,
         );
       }
+      return true;
     } catch (caught) {
-      if (!isStale()) setError(getAsyncErrorMessage("load results", caught));
-    } finally {
-      if (!isStale()) setIsLoading(false);
+      if (targetRef.current !== startedFor) return true;
+      setError({
+        owner: startedFor,
+        value: getAsyncErrorMessage("load results", caught),
+      });
+      return false;
     }
   }, [assessmentId, data, method, toast]);
 
   useEffect(() => {
-    if (!assessmentId || !targetKey) {
-      setError("Invalid assessment id.");
-      setIsLoading(false);
-      return;
-    }
-
-    targetRef.current = targetKey;
-    setResults([]);
-    setStatus(null);
-    setCounts(null);
-    setTotalItems(0);
-    setInputHeaders([]);
-    setProgress(null);
-    setSubmissionId(null);
-    setConfig(null);
-    warnedRef.current = false;
-    setIsLoading(true);
     void load();
+  }, [load]);
 
-    return () => {
-      targetRef.current = null;
-    };
-  }, [assessmentId, load, targetKey]);
-
-  useEffect(() => {
-    // Rows already carry their input columns when the run's input file was
-    // readable; the submission preview is only the fallback for old uploads.
-    if (!submissionId || inputHeaders.length > 0) return;
-    let cancelled = false;
-
-    void loadSubmissionInputs(data, submissionId, totalItems)
-      .then((loaded) => {
-        if (!cancelled && loaded.records.length > 0) {
-          setInputs({ owner: submissionId, value: loaded });
-        }
-      })
-      .catch(() => {});
-
-    return () => {
-      cancelled = true;
-    };
-  }, [data, inputHeaders, submissionId, totalItems]);
-
-  useEffect(() => {
-    if (!config?.id || !configKey) return;
-    let cancelled = false;
-
-    void data
-      .getAssessorVersion(config.id, config.version)
-      .then((version) => {
-        if (!cancelled) {
-          setOutputSchema({ owner: configKey, value: version.output_schema });
-        }
-      })
-      .catch(() => {});
-
-    return () => {
-      cancelled = true;
-    };
-  }, [config?.id, config?.version, configKey, data]);
-
-  const ownInputs =
-    inputs && inputs.owner === submissionId ? inputs.value : null;
-  const ownSchema =
-    outputSchema && outputSchema.owner === configKey
-      ? outputSchema.value
-      : null;
-
-  const joined = useMemo(
-    () => (ownInputs ? mergeSubmissionInputs(results, ownInputs) : results),
-    [ownInputs, results],
-  );
-
-  const table = useMemo(
-    () =>
-      jsonResultsToTableData(joined, {
-        rowLimit: SPREADSHEET_PREVIEW_ROW_LIMIT,
-        columnOrder: buildColumnOrder(
-          inputHeaders.length > 0 ? inputHeaders : (ownInputs?.headers ?? []),
-          ownSchema,
-        ),
-      }),
-    [joined, inputHeaders, ownInputs, ownSchema],
-  );
-
-  const isPolling =
-    status !== null &&
-    !TERMINAL_ASSESSMENT_STATUSES.has(normalizeStatus(status));
-
-  useVisiblePolling(load, RESULTS_POLL_INTERVAL_MS, { enabled: isPolling });
+  const own = ownedBy(view, targetKey);
+  const ownError = ownedBy(error, targetKey);
+  const derived = useMemo(() => deriveView(own), [own]);
+  useRunUpdates(derived.isActive && assessmentId ? [assessmentId] : [], () => {
+    if (assessmentId) data.forgetRun(assessmentId);
+    return load();
+  });
 
   return {
-    results: joined,
-    headers: table.headers,
-    rows: table.rows,
-    status,
-    counts,
-    progress,
-    totalItems,
-    isPolling,
-    isLoading,
-    error,
+    ...derived,
+    isLoading: targetKey !== null && !own && !ownError,
+    error: targetKey ? ownError : "Invalid assessment id.",
   };
 }
+
+const ownedBy = <T>(owned: OwnedValue<T> | null, owner: string | null) =>
+  owned && owned.owner === owner ? owned.value : null;
+
+function deriveView(view: RunView | null) {
+  if (!view) return EMPTY_VIEW;
+  const { payload } = view;
+  const table = runViewTable(view, PREVIEW);
+  return {
+    results: runViewRows(view),
+    headers: table.headers,
+    rows: table.rows,
+    status: payload.status,
+    counts: payload.counts,
+    progress: {
+      stage: payload.stage,
+      stageStatus: payload.stage_status,
+      error: payload.error,
+    },
+    totalItems: payload.total_rows,
+    isActive: !TERMINAL_ASSESSMENT_STATUSES.has(
+      normalizeStatus(payload.status),
+    ),
+  };
+}
+
+const EMPTY_VIEW = {
+  results: [],
+  headers: [],
+  rows: [],
+  status: null,
+  counts: null,
+  progress: null,
+  totalItems: 0,
+  isActive: false,
+};

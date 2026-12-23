@@ -42,7 +42,7 @@ export default function AssessmentResultsPage() {
     totalItems,
     counts,
     progress,
-    isPolling,
+    isActive,
     isLoading,
     error,
   } = useRunResults(target);
@@ -71,7 +71,7 @@ export default function AssessmentResultsPage() {
           rows.length < totalItems
             ? `${rows.length} of ${totalItems} rows · ${headers.length} columns`
             : `${rows.length} rows · ${headers.length} columns`,
-          runProgressLabel(progress, counts, isPolling),
+          runProgressLabel(progress, counts, isActive),
         ]
           .filter(Boolean)
           .join(" · ")}

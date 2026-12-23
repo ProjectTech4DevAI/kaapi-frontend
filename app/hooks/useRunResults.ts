@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/app/hooks/useToast";
 import { useAssessmentData } from "@/app/hooks/useAssessmentData";
-import { useVisiblePolling } from "@/app/hooks/useVisiblePolling";
+import { useRunUpdates } from "@/app/hooks/useRunUpdates";
 import {
   getAsyncErrorMessage,
   normalizeStatus,
@@ -14,7 +14,6 @@ import {
   runViewTable,
 } from "@/app/lib/assessment/runView";
 import {
-  RESULTS_POLL_INTERVAL_MS,
   SPREADSHEET_PREVIEW_CELL_CHAR_LIMIT,
   SPREADSHEET_PREVIEW_ROW_LIMIT,
   TERMINAL_ASSESSMENT_STATUSES,
@@ -53,18 +52,18 @@ export function useRunResults(
     targetRef.current = targetKey;
   }, [targetKey]);
 
-  const load = useCallback(async () => {
-    if (!assessmentId || !method) return;
+  const load = useCallback(async (): Promise<boolean> => {
+    if (!assessmentId || !method) return true;
     const startedFor = `${assessmentId}:${method}`;
     try {
       const next = await loadRunView(data, {
         assessment_id: assessmentId,
         method,
       });
-      if (targetRef.current !== startedFor) return;
+      if (targetRef.current !== startedFor) return true;
       setError(null);
       // The cache hands back the same references for an unchanged run, so a
-      // poll with no new data does not rebuild the spreadsheet.
+      // refresh with no new data does not rebuild the spreadsheet.
       setView((prev) =>
         prev?.owner === startedFor && sameView(prev.value, next)
           ? prev
@@ -79,13 +78,14 @@ export function useRunResults(
           `Preview is capped at ${SPREADSHEET_PREVIEW_ROW_LIMIT} of ${next.payload.total_rows} rows. Use Download to get the full file.`,
         );
       }
+      return true;
     } catch (caught) {
-      if (targetRef.current === startedFor) {
-        setError({
-          owner: startedFor,
-          value: getAsyncErrorMessage("load results", caught),
-        });
-      }
+      if (targetRef.current !== startedFor) return true;
+      setError({
+        owner: startedFor,
+        value: getAsyncErrorMessage("load results", caught),
+      });
+      return false;
     }
   }, [assessmentId, data, method, toast]);
 
@@ -96,8 +96,9 @@ export function useRunResults(
   const own = ownedBy(view, targetKey);
   const ownError = ownedBy(error, targetKey);
   const derived = useMemo(() => deriveView(own), [own]);
-  useVisiblePolling(load, RESULTS_POLL_INTERVAL_MS, {
-    enabled: derived.isPolling,
+  useRunUpdates(derived.isActive && assessmentId ? [assessmentId] : [], () => {
+    if (assessmentId) data.forgetRun(assessmentId);
+    return load();
   });
 
   return {
@@ -126,7 +127,7 @@ function deriveView(view: RunView | null) {
       error: payload.error,
     },
     totalItems: payload.total_rows,
-    isPolling: !TERMINAL_ASSESSMENT_STATUSES.has(
+    isActive: !TERMINAL_ASSESSMENT_STATUSES.has(
       normalizeStatus(payload.status),
     ),
   };
@@ -140,5 +141,5 @@ const EMPTY_VIEW = {
   counts: null,
   progress: null,
   totalItems: 0,
-  isPolling: false,
+  isActive: false,
 };
